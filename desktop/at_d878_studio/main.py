@@ -2430,17 +2430,14 @@ class ATD878Studio(QMainWindow):
             QMessageBox.warning(self, "Firmware Ön Kontrolü Başarısız", rep.vector_check_msg)
 
     def _identify_firmware(self, rep):
-        """Yüklenen imajın AÇIK KAYNAK mı, RESMİ stok mu yoksa bilinmeyen mi olduğunu tespit et.
+        """Yüklenen imajın AÇIK KAYNAK mı, RESMİ stok mu olduğunu tespit et.
 
-        İki sinyal kullanılır:
-        1. Dosya adı: _OPEN uzantısı / OPEN kelimesi → açık kaynak derlemesi
-        2. İmaj içi imza: açık kaynak derlemesinin .rodata'sında geçen
-           kendine özgü dizgeler (AT-D878 OPEN, GD32F303 Open vb.)
-        Resmi V4.00 imajında bunlar bulunmaz (AnyTone'ın kendi string seti kullanılır).
+        Yalnızca dosya ADINA bakılır (tam yola değil — proje klasörü adı
+        yanlış pozitif verebilir). Sonra imaj içi imza taraması yapılır.
         """
-        path = (rep.filepath or "").upper()
-        is_open = ("_OPEN" in path or "OPEN." in path or "OPENFW" in path
-                   or "OPEN_FIRMWARE" in path or "OPEN-FIRMWARE" in path)
+        filename = os.path.basename(rep.filepath or "").upper()
+        is_open = ("_OPEN" in filename or filename.startswith("OPEN")
+                   or "OPENFW" in filename or "OPEN_FW" in filename)
 
         detail_parts = []
         if not is_open:
@@ -2453,18 +2450,17 @@ class ATD878Studio(QMainWindow):
                 for sig in open_signatures:
                     if sig in blob:
                         is_open = True
-                        detail_parts.append(f"imaj içi imza: {sig.decode('latin1')}")
+                        detail_parts.append(f"imaj ici imza: {sig.decode('latin1')}")
                         break
             except (OSError, AttributeError):
                 pass
 
         if is_open:
-            detail = "; ".join(detail_parts) if detail_parts else "dosya adı: OPEN işareti"
-            return {"type": "open", "detail": detail or "açık kaynak derleme imzası"}
+            detail = "; ".join(detail_parts) if detail_parts else "dosya adi: OPEN isareti"
+            return {"type": "open", "detail": detail}
         else:
-            # Resmi imaj ayrımı: model string'i var ama açık kaynak imzası yok
             has_model = rep.detected_model not in ("Bulunamadı", "")
-            return {"type": "stock", "detail": "resmi V4.00 stok imajı" if has_model else "imza bulunamadı; stok varsayıldı"}
+            return {"type": "stock", "detail": "resmi V4.00 stok imaji" if has_model else "imza bulunamadi; stok varsayildi"}
 
     def _apply_firmware_to_lcd(self, fw_identity, rep):
         """Firmware kimliğini ve emülatör bulgularını LCD simülatörüne uygula.
