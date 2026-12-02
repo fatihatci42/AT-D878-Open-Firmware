@@ -1,0 +1,54 @@
+name: Feature request
+description: Suggest a feature or improvement for the project.
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check existing issues first. Firmware features that depend on radio hardware need evidence for the relevant board revision.
+        Do not attach stock firmware, proprietary codec files, personal codeplugs, credentials, or access tokens.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Firmware
+        - AT-D878 Studio
+        - RadioFoundry tools
+        - Build and packaging
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem should this solve?
+      description: Describe the user need or current limitation.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Explain how you expect the feature to work.
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Hardware or protocol evidence (if relevant)
+      description: Link public documentation or describe how the behavior was observed. Do not upload copyrighted vendor firmware.
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false

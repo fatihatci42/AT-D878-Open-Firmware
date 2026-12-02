@@ -1,0 +1,83 @@
+name: Bug report
+description: Report a reproducible problem in the firmware, Studio, or build tools.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before submitting, check that this is not already reported.
+        This firmware has not been validated on a physical radio. Clearly separate emulator results from real-radio observations.
+
+        Do not attach stock firmware, proprietary codec files, personal codeplugs, radio serial numbers, credentials, or access tokens.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - Firmware source or build
+        - AT-D878 Studio
+        - RadioFoundry tools
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem
+      description: What happened, and what did you expect?
+      placeholder: Describe one specific problem.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the smallest sequence that reproduces the problem.
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where did you observe it?
+      options:
+        - Desktop application
+        - CPU/MMIO emulator
+        - Firmware build only
+        - Physical radio
+        - Other or unsure
+    validations:
+      required: true
+
+  - type: input
+    id: revision
+    attributes:
+      label: Project revision
+      description: Commit hash or release tag, if known.
+      placeholder: e.g. main at abc1234
+    validations:
+      required: false
+
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Radio details (if relevant)
+      description: Model and board revision only. Do not include serial numbers. State whether this was tested on real hardware.
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Redact personal data and secrets before sharing.
+    validations:
+      required: false
