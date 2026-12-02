@@ -7,17 +7,29 @@ and recovery behavior have been validated against hardware.
 """
 
 import os
+import sys
 import struct
 import time
 
 import serial
+
+_project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+_radiofoundry_path = os.path.join(_project_root, "tools", "radiofoundry")
+if _radiofoundry_path not in sys.path:
+    sys.path.insert(0, _radiofoundry_path)
+
+try:
+    from rfoundry.anytone import parse_identify
+except ImportError:
+    parse_identify = None
 
 CMD_ACK = b"\x06"
 CMD_PROGRAM = b"PROGRAM"
 CMD_QUERY_ID = b"\x02"
 
 FLASH_APP_BASE = 0x08004000
-FLASH_APP_SIZE = (1024 * 1024) - (FLASH_APP_BASE - 0x08000000)
+FLASH_APP_END = 0x080F0000  # End of the application region in the project linker script
+FLASH_APP_SIZE = FLASH_APP_END - FLASH_APP_BASE
 RAM_BASE = 0x20000000
 RAM_SIZE = 96 * 1024
 BLOCK_SIZE = 1024
@@ -85,15 +97,24 @@ class AnyToneFlasher:
             self.ser.write(CMD_QUERY_ID)
             self.ser.flush()
             response = self.ser.read(32)
-            clean = response.replace(CMD_ACK, b"").replace(CMD_QUERY_ID, b"")
-            fields = [part.decode("ascii", errors="ignore") for part in clean.split(b"\x00") if part]
-            model = fields[0] if fields else ""
+            if parse_identify is not None:
+                try:
+                    model, hardware_id, protocol_version = parse_identify(response)
+                except Exception:
+                    detail = response.hex() if response else "zaman aşımı"
+                    return False, f"D878 model kimliği doğrulanamadı (0x{detail})."
+            else:
+                clean = response.replace(CMD_ACK, b"").replace(CMD_QUERY_ID, b"")
+                fields = [part.decode("ascii", errors="ignore") for part in clean.split(b"\x00") if part]
+                model = fields[0] if fields else ""
+                hardware_id = 0
+                protocol_version = ""
             if not any(token in model.upper() for token in ("D878", "878UV")):
                 detail = response.hex() if response else "zaman aşımı"
                 return False, f"D878 model kimliği doğrulanamadı (0x{detail})."
 
             self.model_info = model
-            self.hw_version = fields[1] if len(fields) > 1 else "Bilinmiyor"
+            self.hw_version = f"HW{hardware_id}/{protocol_version}" if protocol_version else "Bilinmiyor"
             self.ser.write(CMD_ACK)
             self.ser.flush()
             return True, f"D878 modeli doğrulandı: {self.model_info} / {self.hw_version}"

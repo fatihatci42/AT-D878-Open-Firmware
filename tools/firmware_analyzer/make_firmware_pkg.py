@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""
-AnyTone AT-D878 Open Firmware Package Builder
-Derlenen ham ARM binary dosyasını (.bin / .elf), resmi AnyTone güncelleme
-araçlarının ve açık kaynak flasher'ımızın tanıyacağı .CDD / .CDI / .spi paketine dönüştürür.
+"""Build experimental package artifacts from a validated raw firmware image.
+
+The generated CDD/CDI/SPI files are not validated against the manufacturer's
+updater format and must not be treated as installable radio firmware.
 """
 
 import sys
@@ -11,9 +11,11 @@ import struct
 import argparse
 import zlib
 
-TARGET_MODEL = "D878UV2"
 APP_BASE_ADDR = 0x08004000
-MAX_FW_SIZE = 960 * 1024  # Maksimum 960 KB
+APP_FLASH_END_ADDR = 0x080F0000
+RAM_BASE_ADDR = 0x20000000
+RAM_SIZE = 96 * 1024
+MAX_FW_SIZE = APP_FLASH_END_ADDR - APP_BASE_ADDR
 
 def build_package(bin_path, output_dir, version_str="V4.00_OPEN"):
     if not os.path.exists(bin_path):
@@ -25,14 +27,25 @@ def build_package(bin_path, output_dir, version_str="V4.00_OPEN"):
     size = len(raw_bin)
     print(f"[*] Kaynak Binary Yüklendi: {bin_path} ({size} byte / {size/1024:.2f} KB)")
 
+    if size < 8:
+        raise ValueError("Firmware imajı vektör tablosunu içerecek kadar büyük değil.")
     if size > MAX_FW_SIZE:
         raise ValueError(f"HATA: Firmware boyutu izin verilen {MAX_FW_SIZE} byte sınırını aşıyor!")
 
-    # 1. ARM Cortex-M Vektör Tablosu Sağlamlık Kontrolü
+    # Validate the linked application image before producing package artifacts.
     sp, reset = struct.unpack("<II", raw_bin[:8])
     print(f"[*] Initial SP: 0x{sp:08X}, Reset Handler: 0x{reset:08X}")
-    if (sp & 0xFFFE0000) != 0x20000000 or (reset & 0xFFF00000) != 0x08000000:
-        print("[!] UYARI: Vektör tablosu GD32 SRAM / Flash adres alanına tam uymuyor olabilir.")
+    reset_address = reset & ~1
+    valid_sp = RAM_BASE_ADDR <= sp <= RAM_BASE_ADDR + RAM_SIZE and sp % 8 == 0
+    valid_reset = (
+        reset & 1
+        and APP_BASE_ADDR <= reset_address < APP_BASE_ADDR + size
+        and reset_address < APP_FLASH_END_ADDR
+    )
+    if not valid_sp:
+        raise ValueError(f"Geçersiz başlangıç stack pointer'ı: 0x{sp:08X}.")
+    if not valid_reset:
+        raise ValueError(f"Geçersiz Thumb Reset Handler adresi: 0x{reset:08X}.")
 
     os.makedirs(output_dir, exist_ok=True)
     base_name = f"D878UVII_{version_str}"
@@ -64,7 +77,7 @@ def build_package(bin_path, output_dir, version_str="V4.00_OPEN"):
         f.write(spi_payload[:51])
     print(f"[+] Üretildi: {spi_file} (51 byte)")
 
-    print("\n[✓] Firmware güncelleme paketi başarıyla oluşturuldu!")
+    print("\n[OK] Deneysel paket dosyaları oluşturuldu (üretici updater biçimi doğrulanmadı).")
     print(f"    Paket Dizini: {output_dir}")
 
 def main():

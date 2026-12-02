@@ -6,12 +6,12 @@ This project is an open-source initiative dedicated to providing modern, transpa
 
 ---
 
-## 🛡️ Critical Safety Guidelines (Non-Destructive Guarantee)
+## Safety and Validation Limits
 
-All contributions must strictly respect our safety rules:
-1. **Never overwrite the manufacturer ROM bootloader:** The GD32F303 ROM bootloader (`0x08000000 - 0x08003FFF`) must remain untouched. All application firmware must link at `0x08004000`.
-2. **Dry-Run first:** Any flasher or communication feature must support non-destructive simulation modes before interacting with live hardware.
-3. **No proprietary codec redistribution:** Do NOT commit proprietary AMBE+2 codec blobs. The baseband leverages the on-board hardware vocoder (SCT3258) or open formats (Codec2 / M17).
+This firmware is experimental and has not been validated on a physical radio. The linker targets `0x08004000` based on a project memory-map assumption; contributors must not describe it as a verified device layout or recovery guarantee.
+1. **No radio writes:** The desktop flasher rejects real writes until target-specific protocol, compatibility, and recovery behavior are validated.
+2. **Test limitations:** The Unicorn sandbox is a partial CPU/MMIO model, not a radio or LCD hardware simulator. Its results are not hardware validation.
+3. **No proprietary codec redistribution:** Do NOT commit proprietary AMBE+2 codec blobs.
 
 ---
 
@@ -20,7 +20,7 @@ All contributions must strictly respect our safety rules:
 1. **Fork the Repository:** Create your own branch (`git checkout -b feature/amazing-feature`).
 2. **Develop & Test:**
    - Firmware changes: Verify compilation with `arm-none-eabi-gcc`.
-   - Studio/Desktop changes: Test with PySide6 and the built-in Unicorn Engine simulator.
+   - Studio/Desktop changes: Run the Python unit tests and test the relevant local UI/CPU-analysis behavior. Do not treat simulator results as hardware tests.
 3. **Commit your changes:** Write clear, concise commit messages.
 4. **Open a Pull Request:** Describe the problem solved and test evidence.
 

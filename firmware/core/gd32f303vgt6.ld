@@ -35,6 +35,13 @@ MEMORY
     RAM (xrw)        : ORIGIN = 0x20000000, LENGTH = 96K
 }
 
+PHDRS
+{
+    flash PT_LOAD FLAGS(5);
+    ram PT_LOAD FLAGS(6);
+    config PT_LOAD FLAGS(4);
+}
+
 /* Bölümler */
 SECTIONS
 {
@@ -44,7 +51,7 @@ SECTIONS
         . = ALIGN(4);
         KEEP(*(.isr_vector))
         . = ALIGN(4);
-    } > FLASH
+    } > FLASH :flash
 
     /* Kod bölümü */
     .text :
@@ -60,7 +67,7 @@ SECTIONS
 
         . = ALIGN(4);
         _etext = .;
-    } > FLASH
+    } > FLASH :flash
 
     /* Salt okunur veri */
     .rodata :
@@ -69,20 +76,20 @@ SECTIONS
         *(.rodata)
         *(.rodata*)
         . = ALIGN(4);
-    } > FLASH
+    } > FLASH :flash
 
     /* ARM unwinding tabloları */
     .ARM.extab :
     {
         *(.ARM.extab* .gnu.linkonce.armextab.*)
-    } > FLASH
+    } > FLASH :flash
 
     .ARM :
     {
         __exidx_start = .;
         *(.ARM.exidx*)
         __exidx_end = .;
-    } > FLASH
+    } > FLASH :flash
 
     /* Preinit/init/fini dizileri */
     .preinit_array :
@@ -90,7 +97,7 @@ SECTIONS
         PROVIDE_HIDDEN (__preinit_array_start = .);
         KEEP (*(.preinit_array*))
         PROVIDE_HIDDEN (__preinit_array_end = .);
-    } > FLASH
+    } > FLASH :flash
 
     .init_array :
     {
@@ -98,7 +105,7 @@ SECTIONS
         KEEP (*(SORT(.init_array.*)))
         KEEP (*(.init_array*))
         PROVIDE_HIDDEN (__init_array_end = .);
-    } > FLASH
+    } > FLASH :flash
 
     .fini_array :
     {
@@ -106,7 +113,7 @@ SECTIONS
         KEEP (*(SORT(.fini_array.*)))
         KEEP (*(.fini_array*))
         PROVIDE_HIDDEN (__fini_array_end = .);
-    } > FLASH
+    } > FLASH :flash
 
     /* Flash'ta başlangıç değerleri olan RAM verileri */
     _sidata = LOADADDR(.data);
@@ -119,7 +126,7 @@ SECTIONS
         *(.data*)
         . = ALIGN(4);
         _edata = .;
-    } > RAM AT > FLASH
+    } > RAM AT > FLASH :ram
 
     /* Sıfırlanacak BSS bölümü */
     .bss :
@@ -133,10 +140,10 @@ SECTIONS
         . = ALIGN(4);
         _ebss = .;
         __bss_end__ = _ebss;
-    } > RAM
+    } > RAM :ram
 
     /* Heap ve stack kontrol bölümü */
-    ._user_heap_stack :
+    ._user_heap_stack (NOLOAD) :
     {
         . = ALIGN(8);
         PROVIDE (end = .);
@@ -144,7 +151,7 @@ SECTIONS
         . = . + _Min_Heap_Size;
         . = . + _Min_Stack_Size;
         . = ALIGN(8);
-    } > RAM
+    } > RAM :NONE
 
     /* Yapılandırma verisi (flash'ın sonunda) */
     .config_data :
@@ -154,7 +161,7 @@ SECTIONS
         KEEP(*(.config_data))
         . = ALIGN(4);
         _econfig = .;
-    } > CONFIG
+    } > CONFIG :config
 
     /* Debug bölümleri */
     /DISCARD/ :

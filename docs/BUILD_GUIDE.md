@@ -1,7 +1,7 @@
 # AT-D878 Open Firmware - Derleme Kılavuzu
 
 **Platform:** Windows (öncelikli), Linux, macOS  
-**Durum:** Planlama Aşaması
+**Durum:** Deneysel build akışı; donanımda doğrulanmadı
 
 ---
 
@@ -10,9 +10,8 @@
 ### 1.1. Toolchain
 - **ARM GCC Toolchain:** `arm-none-eabi-gcc` (12.x veya üzeri)
   - İndir: https://developer.arm.com/downloads/-/gnu-rm
-- **CMake:** 3.20 veya üzeri
-- **Ninja:** Hızlı build backend
 - **Python 3.10+:** Script'ler ve CPS geliştirme için
+- **Stock firmware reference:** Kendi AT-D878 stok `.CDD` dosyanız; SCT3258 boot bloğu karşılaştırması için yerel olarak gerekir.
 
 ### 1.2. Debug Araçları
 - **OpenOCD:** GD32F303 SWD debug desteği
@@ -39,50 +38,51 @@
 # https://developer.arm.com/downloads/-/gnu-rm adresinden indirin
 # PATH'e ekleyin: C:\Program Files (x86)\GNU Arm Embedded Toolchain\bin
 
-# 2. CMake kurulumu
-winget install Kitware.CMake
-
-# 3. Ninja kurulumu
-winget install Ninja-build.Ninja
-
-# 4. Python kurulumu
+# 2. Python kurulumu
 winget install Python.Python.3.12
 
-# 5. Git kurulumu (zaten kurulu değilse)
+# 3. Git kurulumu (zaten kurulu değilse)
 winget install Git.Git
 
 # 6. Doğrulama
 arm-none-eabi-gcc --version
-cmake --version
-ninja --version
+arm-none-eabi-objcopy --version
+arm-none-eabi-size --version
 python --version
 ```
 
 ---
 
-## 3. Proje Derleme (Planlanan)
+## 3. Proje Derleme
 
 ```powershell
-# Repository klonlama
-git clone https://github.com/[owner]/AT-D878-Open-Firmware.git
-cd AT-D878-Open-Firmware
+# Depo kökünden:
+cd firmware
+.\build.ps1
 
-# Build dizini oluşturma
-mkdir build
-cd build
-
-# CMake konfigürasyonu
-cmake -G Ninja -DCMAKE_TOOLCHAIN_FILE=../cmake/arm-gcc-toolchain.cmake ..
-
-# Derleme
-ninja
-
-# Çıktı: build/firmware.bin, build/firmware.hex, build/firmware.elf
+# GNU Make yüklüyse:
+make
 ```
+
+Her iki komut da ortak `scripts/build.py` akışını çağırır. ARM GCC, `arm-none-eabi-objcopy`, `arm-none-eabi-size`, Python ve yerel bir AT-D878 stok `.CDD` referansı gerekir. Build, gömülü SCT3258 boot bloğunu stok dosyadaki blokla karşılaştırır ve eşleşme yoksa durur.
+
+Çıktılar depo kökündeki `build/` ve `output_firmware/` dizinlerine yazılır. `.CDD`, `.CDI` ve `.spi` çıktıları deneysel dosyalardır; üretici güncelleyicisiyle uyumlulukları doğrulanmamıştır ve telsize yüklenmemelidir. Başarılı build, donanım uyumluluğu veya güvenli çalışma kanıtı değildir.
 
 ---
 
-## 4. CPS Geliştirme Ortamı (AT-D878 Studio)
+## 4. Yazılım Testleri
+
+Depo kökünden host-side unit testlerini çalıştırın:
+
+```powershell
+python -m unittest discover -s tests -p "test_*.py" -v
+```
+
+Bu testler paket vektör doğrulamasını, flash bölgesi sınırlarını ve gömülü SCT3258 boot bloğu parmak izini kapsar. Telsiz, RF, LCD zamanlaması veya donanım uyumluluğunu test etmez.
+
+---
+
+## 5. CPS Geliştirme Ortamı (AT-D878 Studio)
 
 ```powershell
 # Sanal ortam oluşturma
@@ -91,7 +91,7 @@ python -m venv venv
 venv\Scripts\activate
 
 # Bağımlılıklar
-pip install PySide6 pyserial pyyaml
+pip install -r requirements.txt
 
 # Çalıştırma
 python main.py
@@ -99,7 +99,7 @@ python main.py
 
 ---
 
-## 5. Güvenlik Kontrol Listesi
+## 6. Güvenlik Kontrol Listesi
 
 Derleme ve test öncesi her zaman kontrol edin:
 

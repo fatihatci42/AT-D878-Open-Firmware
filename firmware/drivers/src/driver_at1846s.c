@@ -122,9 +122,9 @@ static uint16_t _at1846s_read(uint8_t reg)
  * Frekans yardımcıları
  *
  * Stok firmware at1846_set_freq @ 0x0805F504:
- *   reg_val = (freq_10hz / 100) * 16   /* 10Hz birim → kHz → ×16 */
+ *   reg_val = (freq_10hz / 100) * 16; 10 Hz biriminden kHz'e, ardından ×16
  *
- * Bizim arg'ımız Hz; dönüşüm: reg_val = (freq_hz / 1000) * 16
+ * Bu sürücüde girdi Hz'dir; dönüşüm: reg_val = (freq_hz / 1000) * 16
  * Küsurat yuvarlama: (freq_hz * 16 + 500) / 1000
  * ============================================================ */
 
@@ -336,6 +336,19 @@ bool at1846s_is_locked(void)
     s_st.pll_locked = locked;
     s_st.vco_capbank = (uint16_t)(_at1846s_read(AT1846S_REG_VCO_CAPBANK) & 0x01FF);
     return locked;
+}
+
+int at1846s_set_bandwidth(uint8_t bandwidth)
+{
+    if (!s_initialized || bandwidth > AT1846S_BW_25KHZ) return -1;
+    uint16_t ch = _at1846s_read(AT1846S_REG_CH_MODE);
+    ch &= ~(AT1846S_CH_MODE_25KHZ);
+    if (bandwidth == AT1846S_BW_25KHZ) {
+        ch |= AT1846S_CH_MODE_25KHZ;
+    }
+    _at1846s_write(AT1846S_REG_CH_MODE, ch);
+    s_st.bandwidth = bandwidth;
+    return 0;
 }
 
 int at1846s_set_squelch(uint8_t level)

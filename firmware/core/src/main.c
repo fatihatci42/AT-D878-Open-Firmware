@@ -159,8 +159,6 @@ int main(void)
 
     at1846s_config_t rf_cfg = {
         .xtal_freq_hz = 26000000,  /* 26 MHz kristal */
-        .use_i2c      = true,
-        .i2c_addr     = 0x35,
     };
     rc = at1846s_init(&rf_cfg);
     s_boot.rf = (rc == 0);

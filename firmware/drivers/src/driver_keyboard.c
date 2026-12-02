@@ -116,15 +116,16 @@ static timer_handle_t s_scan_timer = TIMER_INVALID;
  * Olay Kuyruğu Yardımcıları
  * ============================================================ */
 
-static void enqueue_event(key_code_t code, key_event_type_t event)
+static bool enqueue_event(key_code_t code, key_event_type_t event)
 {
     uint8_t next = (s_queue_head + 1) % EVENT_QUEUE_SIZE;
-    if (next == s_queue_tail) return; /* Kuyruk dolu */
+    if (next == s_queue_tail) return false; /* Kuyruk dolu */
 
     s_event_queue[s_queue_head].code         = code;
     s_event_queue[s_queue_head].event        = event;
     s_event_queue[s_queue_head].timestamp_ms = hal_tick_get();
     s_queue_head = next;
+    return true;
 }
 
 /* ============================================================
@@ -318,6 +319,10 @@ bool keyboard_is_ptt_pressed(void)
 
 bool keyboard_inject_event(key_code_t code, key_event_type_t event)
 {
-    enqueue_event(code, event);
-    return true;
+    /* Remote UI input must never synthesize PTT and key the radio. */
+    if (code <= KEY_NONE || code > KEY_ROTARY_PRESS || code == KEY_PTT ||
+        event < KEY_EVENT_PRESS || event > KEY_EVENT_LONG_HOLD) {
+        return false;
+    }
+    return enqueue_event(code, event);
 }

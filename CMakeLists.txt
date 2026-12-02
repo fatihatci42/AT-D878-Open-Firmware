@@ -22,7 +22,7 @@ set(MCU_RAM_ORIGIN 0x20000000)
 
 # Bootloader alanını koru (ilk 16KB üretici bootloader'a ayrılmış)
 set(APP_FLASH_ORIGIN 0x08004000)
-set(APP_FLASH_SIZE 1032192)    # 1 MB - 16 KB
+set(APP_FLASH_SIZE 966656)     # 944 KiB; ends before the 64 KiB config region
 
 # Derleme seçenekleri
 option(BUILD_TESTS "Build unit tests" OFF)
@@ -171,6 +171,15 @@ if(NOT CMAKE_SIZE)
     find_program(CMAKE_SIZE NAMES arm-none-eabi-size REQUIRED)
 endif()
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
+
+add_custom_target(verify_sct3258_boot_block
+    COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/scripts/build.py
+            --verify-sct3258-boot-block
+    COMMENT "Verifying the embedded SCT3258 boot block against the local stock CDD"
+    VERBATIM
+)
+add_dependencies(${FIRMWARE_TARGET} verify_sct3258_boot_block)
 
 set(FIRMWARE_BIN ${CMAKE_CURRENT_BINARY_DIR}/${FIRMWARE_TARGET}.bin)
 set(FIRMWARE_HEX ${CMAKE_CURRENT_BINARY_DIR}/${FIRMWARE_TARGET}.hex)

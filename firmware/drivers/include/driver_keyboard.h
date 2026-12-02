@@ -65,7 +65,8 @@ bool keyboard_get_event(key_event_t *event);
 bool keyboard_is_ptt_pressed(void);
 
 /**
- * @brief Dışarıdan (CPS/Seri porttan) tuş basımı enjekte et
+ * @brief CPS/seri arayüzünden kullanıcı tuş olayı enjekte et
+ * @return false geçersiz tuş/olay, PTT isteği veya dolu olay kuyruğu için
  */
 bool keyboard_inject_event(key_code_t code, key_event_type_t event);
 

@@ -19,6 +19,76 @@ static uint8_t s_sector_buffer[CODEPLUG_SECTOR_MAX_SIZE];
 static uint8_t s_record_verify[sizeof(zone_t) > sizeof(channel_t) ?
                                sizeof(zone_t) : sizeof(channel_t)];
 
+static uint32_t codeplug_crc32(const uint8_t *data, size_t length)
+{
+    uint32_t crc = 0xFFFFFFFFU;
+    for (size_t i = 0; i < length; i++) {
+        crc ^= data[i];
+        for (uint8_t bit = 0; bit < 8; bit++) {
+            uint32_t mask = 0U - (crc & 1U);
+            crc = (crc >> 1) ^ (0xEDB88320U & mask);
+        }
+    }
+    return crc ^ 0xFFFFFFFFU;
+}
+
+static void codeplug_update_header_crc(void)
+{
+    s_header.crc32 = codeplug_crc32((const uint8_t *)&s_header,
+                                    offsetof(codeplug_header_t, crc32));
+}
+
+static bool codeplug_header_fields_valid(void)
+{
+    return s_header.channel_count <= MAX_CHANNELS &&
+           s_header.zone_count <= MAX_ZONES &&
+           memchr(s_header.callsign, '\0', sizeof(s_header.callsign)) != NULL &&
+           memchr(s_header.radio_name, '\0', sizeof(s_header.radio_name)) != NULL;
+}
+
+static bool codeplug_frequency_supported(uint32_t freq_hz)
+{
+    return (freq_hz >= 134000000U && freq_hz <= 174000000U) ||
+           (freq_hz >= 400000000U && freq_hz <= 520000000U);
+}
+
+static bool codeplug_settings_valid(const radio_settings_t *settings)
+{
+    return settings && settings->beep_enabled <= 1U &&
+           settings->backlight_time_s <= 30U && settings->backlight_time_s % 5U == 0U &&
+           settings->brightness_level >= 1U && settings->brightness_level <= 5U &&
+           settings->tot_seconds >= 30U && settings->tot_seconds <= 180U &&
+           settings->default_squelch <= 8U && settings->language <= 1U &&
+           settings->analog_mic_gain >= 1U && settings->analog_mic_gain <= 5U &&
+           settings->dmr_mic_gain >= 1U && settings->dmr_mic_gain <= 5U &&
+           settings->ste_mode <= 4U && settings->active_vfo <= 1U &&
+           codeplug_frequency_supported(settings->vfo_a_freq_hz) &&
+           (settings->vfo_b_freq_hz == 0U ||
+            codeplug_frequency_supported(settings->vfo_b_freq_hz));
+}
+
+static bool codeplug_channel_valid(const channel_t *channel, uint16_t index)
+{
+    if (!channel || channel->index != index ||
+        memchr(channel->name, '\0', sizeof(channel->name)) == NULL ||
+        !codeplug_frequency_supported(channel->rx_freq_hz) ||
+        (!channel->rx_only && !codeplug_frequency_supported(channel->tx_freq_hz)) ||
+        (channel->mode != CH_MODE_ANALOG_FM && channel->mode != CH_MODE_DMR) ||
+        channel->power > POWER_TURBO ||
+        (channel->bandwidth != BANDWIDTH_12_5KHZ &&
+         channel->bandwidth != BANDWIDTH_25KHZ) ||
+        channel->squelch_level > 8U) {
+        return false;
+    }
+
+    if (channel->mode == CH_MODE_DMR &&
+        (channel->color_code > 15U || (channel->slot != 1U && channel->slot != 2U) ||
+         channel->contact_id > 0xFFFFFFU)) {
+        return false;
+    }
+    return true;
+}
+
 /* Varsayılan fabrika ayarları */
 static const radio_settings_t DEFAULT_SETTINGS = {
     .beep_enabled     = 1,
@@ -77,6 +147,7 @@ static int codeplug_write_preserving_sector(uint32_t address,
 
 static int codeplug_store_header(void)
 {
+    codeplug_update_header_crc();
     return codeplug_write_preserving_sector(FLASH_ADDR_HEADER,
                                              (const uint8_t *)&s_header,
                                              sizeof(s_header));
@@ -104,6 +175,21 @@ int codeplug_init(void)
         s_initialized = false;
         return -2;
     }
+    if (!codeplug_header_fields_valid()) {
+        s_initialized = false;
+        return -3;
+    }
+    if (s_header.crc32 == 0U) {
+        /* Migrate valid v1 headers written before CRC protection was added. */
+        if (codeplug_store_header() != (int)sizeof(s_header)) {
+            s_initialized = false;
+            return -4;
+        }
+    } else if (s_header.crc32 != codeplug_crc32((const uint8_t *)&s_header,
+                                                offsetof(codeplug_header_t, crc32))) {
+        s_initialized = false;
+        return -3;
+    }
 
     s_initialized = true;
     return 0;
@@ -128,6 +214,7 @@ int codeplug_factory_reset(void)
     s_header.local_dmr_id = 2860501;
     strncpy(s_header.callsign, "TA5THK", sizeof(s_header.callsign) - 1);
     strncpy(s_header.radio_name, "D878 OPEN FW", sizeof(s_header.radio_name) - 1);
+    codeplug_update_header_crc();
 
     if (spi_flash_write(FLASH_ADDR_HEADER, (const uint8_t *)&s_header,
                         sizeof(s_header)) != (int)sizeof(s_header)) {
@@ -182,12 +269,14 @@ int codeplug_factory_reset(void)
 int codeplug_load_settings(radio_settings_t *settings)
 {
     if (!settings) return -1;
-    return spi_flash_read(FLASH_ADDR_SETTINGS, (uint8_t *)settings, sizeof(radio_settings_t));
+    int rc = spi_flash_read(FLASH_ADDR_SETTINGS, (uint8_t *)settings, sizeof(radio_settings_t));
+    if (rc != (int)sizeof(radio_settings_t) || !codeplug_settings_valid(settings)) return -1;
+    return rc;
 }
 
 int codeplug_save_settings(const radio_settings_t *settings)
 {
-    if (!settings || spi_flash_erase_sector(FLASH_ADDR_SETTINGS) != 0) return -1;
+    if (!codeplug_settings_valid(settings) || spi_flash_erase_sector(FLASH_ADDR_SETTINGS) != 0) return -1;
     if (spi_flash_write(FLASH_ADDR_SETTINGS, (const uint8_t *)settings,
                         sizeof(radio_settings_t)) != (int)sizeof(radio_settings_t)) {
         return -1;
@@ -206,14 +295,13 @@ int codeplug_load_channel(uint16_t index, channel_t *ch)
         index > s_header.channel_count) return -1;
     uint32_t addr = FLASH_ADDR_CHANNELS + ((uint32_t)(index - 1) * sizeof(channel_t));
     int rc = spi_flash_read(addr, (uint8_t *)ch, sizeof(channel_t));
-    if (rc != (int)sizeof(channel_t) || ch->index != index ||
-        ch->rx_freq_hz == UINT32_MAX) return -1;
+    if (rc != (int)sizeof(channel_t) || !codeplug_channel_valid(ch, index)) return -1;
     return rc;
 }
 
 int codeplug_save_channel(uint16_t index, const channel_t *ch)
 {
-    if (!ch || index == 0 || index > MAX_CHANNELS || ch->index != index) return -1;
+    if (index == 0 || index > MAX_CHANNELS || !codeplug_channel_valid(ch, index)) return -1;
     uint32_t addr = FLASH_ADDR_CHANNELS + ((uint32_t)(index - 1) * sizeof(channel_t));
     int rc = codeplug_write_preserving_sector(addr, (const uint8_t *)ch, sizeof(channel_t));
     if (rc != (int)sizeof(channel_t)) return -1;
@@ -231,6 +319,10 @@ int codeplug_load_zone(uint8_t index, zone_t *zone)
     int rc = spi_flash_read(addr, (uint8_t *)zone, sizeof(zone_t));
     if (rc != (int)sizeof(zone_t)) return -1;
     if (zone->channel_count > MAX_CHANNELS_PER_ZONE) return -1;
+    for (uint16_t i = 0; i < zone->channel_count; i++) {
+        if (zone->channel_indices[i] == 0 ||
+            zone->channel_indices[i] > s_header.channel_count) return -1;
+    }
     return rc;
 }
 
@@ -238,7 +330,8 @@ int codeplug_save_zone(uint8_t index, const zone_t *zone)
 {
     if (!zone || index >= MAX_ZONES || zone->channel_count > MAX_CHANNELS_PER_ZONE) return -1;
     for (uint16_t i = 0; i < zone->channel_count; i++) {
-        if (zone->channel_indices[i] == 0 || zone->channel_indices[i] > MAX_CHANNELS) return -1;
+        if (zone->channel_indices[i] == 0 ||
+            zone->channel_indices[i] > s_header.channel_count) return -1;
     }
     uint32_t addr = FLASH_ADDR_ZONES + ((uint32_t)index * sizeof(zone_t));
     int rc = codeplug_write_preserving_sector(addr, (const uint8_t *)zone, sizeof(zone_t));

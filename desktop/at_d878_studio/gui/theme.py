@@ -308,4 +308,184 @@ QStatusBar {
     font-size: 11px;
     padding: 4px 10px;
 }
+
+/* Workspace shell */
+#header {
+    background-color: #111827;
+    border-bottom: 1px solid #263449;
+}
+
+#app_title {
+    font-size: 20px;
+    letter-spacing: 0;
+}
+
+#app_subtitle, #page_description, #metric_caption, #limit_text {
+    color: #94A3B8;
+    font-size: 12px;
+}
+
+#connection_state {
+    color: #CBD5E1;
+    background-color: #0B0F17;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 7px 10px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+#sidebar {
+    background-color: #111827;
+    border: 1px solid #263449;
+    border-radius: 10px;
+    min-width: 0;
+    max-width: 224px;
+}
+
+#sidebar QPushButton#nav_button {
+    color: #A8B5C7;
+    min-height: 34px;
+    padding: 6px 12px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+#sidebar QPushButton#nav_button:hover {
+    background-color: #1C293A;
+    color: #F8FAFC;
+}
+
+#sidebar QPushButton#nav_button:checked {
+    background-color: #102A43;
+    color: #7DD3FC;
+    border: 1px solid #164E70;
+}
+
+#nav_group {
+    color: #64748B;
+    padding: 11px 12px 4px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+#sidebar_footer {
+    color: #64748B;
+    padding: 12px;
+    border-top: 1px solid #263449;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+#content_surface {
+    background-color: #0F172A;
+    border: 1px solid #263449;
+    border-radius: 10px;
+}
+
+#page_scroll, #page_scroll QWidget#page_stack {
+    background: transparent;
+    border: none;
+}
+
+#page_title {
+    color: #F8FAFC;
+    font-size: 21px;
+    font-weight: 750;
+}
+
+#page_heading {
+    border-bottom: 1px solid #263449;
+}
+
+#welcome_card {
+    background-color: #12243A;
+    border: 1px solid #1D4567;
+    border-radius: 10px;
+}
+
+#welcome_title {
+    color: #F8FAFC;
+    font-size: 19px;
+    font-weight: 750;
+}
+
+#welcome_text {
+    color: #B6C5D8;
+    font-size: 13px;
+}
+
+#metric_card {
+    background-color: #111C2B;
+    border: 1px solid #263449;
+    border-radius: 8px;
+}
+
+#metric_caption {
+    font-weight: 650;
+}
+
+#metric_value {
+    color: #7DD3FC;
+    font-size: 24px;
+    font-weight: 750;
+}
+
+#dashboard_action {
+    text-align: left;
+    background-color: #172437;
+    border-color: #2A3B52;
+    padding: 10px 12px;
+    font-size: 12px;
+}
+
+#dashboard_action:hover {
+    background-color: #1D314A;
+    border-color: #38BDF8;
+}
+
+#limit_heading {
+    color: #CBD5E1;
+    font-weight: 700;
+}
+
+#icon_button {
+    padding: 6px;
+    font-size: 17px;
+}
+
+QGroupBox {
+    background-color: #111C2B;
+    border-color: #263449;
+    border-radius: 8px;
+}
+
+QGroupBox::title {
+    color: #A8C6DF;
+}
+
+QLineEdit, QComboBox, QSpinBox {
+    min-height: 20px;
+}
+
+QPushButton:focus, QLineEdit:focus, QComboBox:focus, QSpinBox:focus {
+    outline: none;
+    border-color: #38BDF8;
+}
+
+QScrollBar:horizontal {
+    border: none;
+    background-color: #0B0F17;
+    height: 8px;
+    margin: 0;
+}
+
+QScrollBar::handle:horizontal {
+    background-color: #334155;
+    min-width: 20px;
+    border-radius: 4px;
+}
 """

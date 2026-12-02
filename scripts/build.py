@@ -6,7 +6,9 @@ bağlar (linking), .bin oluşturur ve .CDD/.CDI paketini hazır eder.
 """
 
 import os
+import re
 import sys
+import hashlib
 import subprocess
 import shutil
 
@@ -14,51 +16,37 @@ PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 BUILD_DIR = os.path.join(PROJECT_ROOT, "build")
 OUTPUT_DIR = os.path.join(PROJECT_ROOT, "output_firmware")
 
-# Toolchain yolu
 TOOLCHAIN_BIN = r"C:\Program Files\Arm\GNU Toolchain mingw-w64-x86_64-arm-none-eabi\bin"
-CC = os.path.join(TOOLCHAIN_BIN, "arm-none-eabi-gcc.exe")
-OBJCOPY = os.path.join(TOOLCHAIN_BIN, "arm-none-eabi-objcopy.exe")
-SIZE = os.path.join(TOOLCHAIN_BIN, "arm-none-eabi-size.exe")
 
-if not os.path.exists(CC):
-    # PATH'te ara
-    which_cc = shutil.which("arm-none-eabi-gcc")
-    if which_cc:
-        CC = which_cc
-        OBJCOPY = shutil.which("arm-none-eabi-objcopy")
-        SIZE = shutil.which("arm-none-eabi-size")
-    else:
-        print(f"[!] HATA: arm-none-eabi-gcc bulunamadı: {CC}")
-        sys.exit(1)
+
+def resolve_tool(name):
+    bundled_path = os.path.join(TOOLCHAIN_BIN, f"{name}.exe")
+    return bundled_path if os.path.isfile(bundled_path) else shutil.which(name)
+
+
+CC = resolve_tool("arm-none-eabi-gcc")
+OBJCOPY = resolve_tool("arm-none-eabi-objcopy")
+SIZE = resolve_tool("arm-none-eabi-size")
 
 # Include Dizinleri
-INCLUDES = [
-    os.path.join(PROJECT_ROOT, "firmware", "core", "include"),
-    os.path.join(PROJECT_ROOT, "firmware", "hal", "include"),
-    os.path.join(PROJECT_ROOT, "firmware", "drivers", "include"),
-    os.path.join(PROJECT_ROOT, "firmware", "radio", "include"),
-    os.path.join(PROJECT_ROOT, "firmware", "ui", "include"),
-    os.path.join(PROJECT_ROOT, "firmware", "config", "include"),
-    os.path.join(PROJECT_ROOT, "firmware", "audio", "include"),
-    os.path.join(PROJECT_ROOT, "firmware", "gps", "include"),
-]
+INCLUDES = []
+for dirpath, _, filenames in os.walk(os.path.join(PROJECT_ROOT, "firmware")):
+    if any(name.endswith(".h") for name in filenames):
+        INCLUDES.append(dirpath)
 
 # Kaynak Dosyaları
-SOURCES = [
-    os.path.join(PROJECT_ROOT, "firmware", "core", "src", "startup_gd32f303.c"),
-    os.path.join(PROJECT_ROOT, "firmware", "core", "src", "main.c"),
-    os.path.join(PROJECT_ROOT, "firmware", "hal", "src", "hal_gpio.c"),
-    os.path.join(PROJECT_ROOT, "firmware", "hal", "src", "hal_spi.c"),
-    os.path.join(PROJECT_ROOT, "firmware", "hal", "src", "hal_i2c.c"),
-    os.path.join(PROJECT_ROOT, "firmware", "drivers", "src", "driver_display.c"),
-    os.path.join(PROJECT_ROOT, "firmware", "drivers", "src", "driver_at1846s.c"),
-    os.path.join(PROJECT_ROOT, "firmware", "drivers", "src", "driver_audio.c"),
-    os.path.join(PROJECT_ROOT, "firmware", "drivers", "src", "driver_keyboard.c"),
-    os.path.join(PROJECT_ROOT, "firmware", "radio", "src", "radio_core.c"),
-    os.path.join(PROJECT_ROOT, "firmware", "ui", "src", "ui_screen.c"),
-]
+SOURCES = []
+for dirpath, _, filenames in os.walk(os.path.join(PROJECT_ROOT, "firmware")):
+    if os.path.basename(dirpath) == "src":
+        SOURCES.extend(
+            os.path.join(dirpath, filename)
+            for filename in sorted(filenames)
+            if filename.endswith(".c")
+        )
+SOURCES.sort()
 
 LINKER_SCRIPT = os.path.join(PROJECT_ROOT, "firmware", "core", "gd32f303vgt6.ld")
+SCT3258_BOOT_SHA256 = "743515b9f7cd90737c1fff29b652b7558bc5a56487ec38df4fdea8877e7a619a"
 
 CFLAGS = [
     "-mcpu=cortex-m4",
@@ -89,10 +77,76 @@ LDFLAGS = [
     "-lc",
 ]
 
+def verify_sct3258_boot_block():
+    stock = os.path.join(
+        PROJECT_ROOT, "tools", "firmware_analyzer",
+        "D878UVII PLUS V4.00 official release 250815",
+        "D878UVII_V4.00 FW", "D878UVII_V4.00_20250725.CDD",
+    )
+    fallback = os.path.join(PROJECT_ROOT, "tools", "firmware_analyzer", "D878UVII_V4.00 FW", "D878UVII_V4.00_20250725.CDD")
+    stock = stock if os.path.isfile(stock) else fallback
+    if not os.path.isfile(stock):
+        print("[!] SCT3258 boot bloğu doğrulanamadı: stok CDD bulunamadı")
+        return False
+
+    header = os.path.join(
+        PROJECT_ROOT, "firmware", "drivers", "include", "sct3258_boot_blob.h"
+    )
+    radiofoundry_path = os.path.join(PROJECT_ROOT, "tools", "radiofoundry")
+    if radiofoundry_path not in sys.path:
+        sys.path.insert(0, radiofoundry_path)
+    try:
+        from rfoundry.modemboot import find
+        with open(stock, "rb") as stock_file:
+            block = find(stock_file.read())
+        embedded_block = read_embedded_sct3258_boot_block(header)
+        if embedded_block != block:
+            raise ValueError("Gömülü SCT3258 boot bloğu stok CDD ile eşleşmiyor")
+        if hashlib.sha256(embedded_block).hexdigest() != SCT3258_BOOT_SHA256:
+            raise ValueError("Gömülü SCT3258 boot bloğunun SHA-256 imzası geçersiz")
+    except Exception as exc:
+        print(f"[!] SCT3258 boot bloğu doğrulanamadı: {exc}")
+        return False
+
+    print(f"[+] SCT3258 boot bloğu gömülü veriyle doğrulandı: SHA-256; {len(block)} byte")
+    return True
+
+
+def read_embedded_sct3258_boot_block(header_path):
+    try:
+        with open(header_path, "r", encoding="ascii") as header_file:
+            header_text = header_file.read()
+    except UnicodeDecodeError as exc:
+        raise ValueError("SCT3258 boot bloğu başlığı ASCII kaynak dosyası değil") from exc
+    match = re.search(
+        r"SCT3258_BOOT_BLOB\[2048\]\s*=\s*\{(.*?)\};",
+        header_text,
+        re.DOTALL,
+    )
+    if not match:
+        raise ValueError("Gömülü SCT3258 boot bloğu kaynak başlığında bulunamadı")
+    block = bytes(
+        int(value, 16)
+        for value in re.findall(r"0x([0-9A-Fa-f]{2})", match.group(1))
+    )
+    if len(block) != 2048:
+        raise ValueError(f"Gömülü SCT3258 boot bloğu boyutu geçersiz: {len(block)} byte")
+    return block
+
+
 def build():
     print("=" * 60)
     print("AT-D878 OPEN FIRMWARE BUILD ENGINE")
     print("=" * 60)
+    if not verify_sct3258_boot_block():
+        return False
+
+    required_tools = {"compiler": CC, "objcopy": OBJCOPY, "size": SIZE}
+    missing_tools = [name for name, tool in required_tools.items() if not tool]
+    if missing_tools:
+        print(f"[!] Gerekli ARM araçları bulunamadı: {', '.join(missing_tools)}")
+        return False
+
     os.makedirs(BUILD_DIR, exist_ok=True)
 
     # 1. Her C dosyasını derle (.o)
@@ -128,22 +182,34 @@ def build():
 
     # 3. Boyut Raporu
     print("\n[*] Bellek Kullanım Raporu:")
-    subprocess.run([SIZE, elf_path])
+    res = subprocess.run([SIZE, elf_path])
+    if res.returncode != 0:
+        print("[!] Firmware boyut raporu alınamadı.")
+        return False
 
     # 4. Binary (.bin) Çıkart
     bin_path = os.path.join(BUILD_DIR, "at_d878_fw.bin")
-    subprocess.run([OBJCOPY, "-O", "binary", elf_path, bin_path])
+    res = subprocess.run([OBJCOPY, "-O", "binary", elf_path, bin_path])
+    if res.returncode != 0:
+        print("[!] Firmware binary oluşturulamadı.")
+        return False
     print(f"[+] Ham Binary Üretildi: {bin_path} ({os.path.getsize(bin_path)} byte)")
 
     # 5. AnyTone .CDD / .CDI / .spi Paketini Üret
     print("\n[*] USB Firmware Güncelleme Paketi Paketleniyor...")
     packager_script = os.path.join(PROJECT_ROOT, "tools", "firmware_analyzer", "make_firmware_pkg.py")
     pkg_cmd = [sys.executable, packager_script, bin_path, "-o", OUTPUT_DIR, "-v", "V4.00_OPEN_ALPHA"]
-    subprocess.run(pkg_cmd)
+    pkg_result = subprocess.run(pkg_cmd)
+    if pkg_result.returncode != 0:
+        print("[!] Firmware paketleme başarısız!")
+        return False
 
     return True
 
 if __name__ == "__main__":
-    success = build()
+    if len(sys.argv) == 2 and sys.argv[1] == "--verify-sct3258-boot-block":
+        success = verify_sct3258_boot_block()
+    else:
+        success = build()
     if not success:
         sys.exit(1)

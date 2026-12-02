@@ -206,6 +206,11 @@ IRQ 25 @ 0x30 önceliği güvenli proxy olarak kullanılabilir.
 
 ## 11. Flash Bellek Haritası (Stok Firmware, Referans)
 
+Bu tablo stok firmware analizinden çıkarılmış bir referanstır; `firmware/core/gd32f303vgt6.ld`
+içindeki açık firmware linker profiliyle farklılıklar bulunur. Bu iki haritayı
+birbirinin yerine kullanmayın; gerçek kart revizyonu ve kurtarma akışı fiziksel
+olarak doğrulanmadan firmware yüklemeyin.
+
 | Adres | İçerik |
 |-------|--------|
 | `0x08000000–0x08003FFF` | Bootloader (16 KB, güncelleme dosyasında YOK) |

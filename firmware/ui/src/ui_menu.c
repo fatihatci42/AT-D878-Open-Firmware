@@ -119,6 +119,12 @@ static menu_node_t node_aprs_set;
 static menu_node_t node_bt_set;
 static menu_node_t node_fm_set;
 static menu_node_t node_about;
+static menu_node_t node_tools;
+static menu_node_t node_aprs_list;
+static menu_node_t node_signal_finder;
+static menu_node_t node_channel_book;
+static menu_node_t node_parrot;
+static menu_node_t node_spectrum;
 
 /* 1. Telsiz Ayarları */
 static const menu_item_t items_radio_set[] = {
@@ -129,6 +135,9 @@ static const menu_item_t items_radio_set[] = {
     { "Ekran Isigi",   "Backlight (s)",  MENU_ACTION_VALUE_INT,  NULL, NULL,               &s_backlight_time, 0, 30, 5 },
     { "Parlaklik",     "Brightness",     MENU_ACTION_VALUE_INT,  NULL, NULL,               &s_brightness, 1, 5, 1 },
     { "Dil / Lang",    "Language",       MENU_ACTION_TOGGLE,     NULL, NULL,               &s_lang_sel, 0, 1, 1 },
+    { "DMR Ayarlari",  "DMR Settings",   MENU_ACTION_SUBMENU,    &node_dmr_set, NULL,      NULL, 0, 0, 0 },
+    { "Bluetooth",     "Bluetooth",      MENU_ACTION_SUBMENU,    &node_bt_set, NULL,       NULL, 0, 0, 0 },
+    { "FM Radyo",      "FM Radio",       MENU_ACTION_SUBMENU,    &node_fm_set, NULL,       NULL, 0, 0, 0 },
 };
 
 /* 2. DMR Ayarları */
@@ -169,14 +178,54 @@ static const menu_item_t items_about[] = {
     { "Cagri: TA5THK", "Call: TA5THK",   MENU_ACTION_NONE,       NULL, NULL,               NULL, 0, 0, 0 },
 };
 
+/* Araçlar */
+static const menu_item_t items_tools[] = {
+    { "Signal Finder", "Signal Finder", MENU_ACTION_SUBMENU, &node_signal_finder, NULL, NULL, 0, 0, 0 },
+    { "Spectrum",      "Spectrum",      MENU_ACTION_SUBMENU, &node_spectrum,      NULL, NULL, 0, 0, 0 },
+    { "APRS List",     "APRS List",     MENU_ACTION_SUBMENU, &node_aprs_list,     NULL, NULL, 0, 0, 0 },
+    { "Parrot",        "Parrot",        MENU_ACTION_SUBMENU, &node_parrot,        NULL, NULL, 0, 0, 0 },
+};
+
+static const menu_item_t items_aprs_list[] = {
+    { "TA4OHN-7  15.2km  2s", "TA4OHN-7  15.2km  2s", MENU_ACTION_NONE, NULL, NULL, NULL, 0, 0, 0 },
+    { "TA1ABC-7  42km    5m", "TA1ABC-7  42km    5m", MENU_ACTION_NONE, NULL, NULL, NULL, 0, 0, 0 },
+    { "TA1HZ-7   120km   1h", "TA1HZ-7   120km   1h", MENU_ACTION_NONE, NULL, NULL, NULL, 0, 0, 0 },
+};
+
+static const menu_item_t items_signal_finder[] = {
+    { "Sinyal: S7", "Signal: S7", MENU_ACTION_NONE, NULL, NULL, NULL, 0, 0, 0 },
+    { "145.500 MHz", "145.500 MHz", MENU_ACTION_NONE, NULL, NULL, NULL, 0, 0, 0 },
+    { "Peak: 145.2375", "Peak: 145.2375", MENU_ACTION_NONE, NULL, NULL, NULL, 0, 0, 0 },
+};
+
+static const menu_item_t items_channel_book[] = {
+    { "1 APRS 145.500", "1 APRS 145.500", MENU_ACTION_NONE, NULL, NULL, NULL, 0, 0, 0 },
+    { "2 Simplex 140.000", "2 Simplex 140.000", MENU_ACTION_NONE, NULL, NULL, NULL, 0, 0, 0 },
+    { "3 Repeater 430.875", "3 Repeater 430.875", MENU_ACTION_NONE, NULL, NULL, NULL, 0, 0, 0 },
+};
+
+static const menu_item_t items_parrot[] = {
+    { "IN: VHF 145.500", "IN: VHF 145.500", MENU_ACTION_NONE, NULL, NULL, NULL, 0, 0, 0 },
+    { "OUT: UHF 433.500", "OUT: UHF 433.500", MENU_ACTION_NONE, NULL, NULL, NULL, 0, 0, 0 },
+    { "Tone: CTCSS 88.5", "Tone: CTCSS 88.5", MENU_ACTION_NONE, NULL, NULL, NULL, 0, 0, 0 },
+    { "TX limit: 5/10 min", "TX limit: 5/10 min", MENU_ACTION_NONE, NULL, NULL, NULL, 0, 0, 0 },
+};
+
+static const menu_item_t items_spectrum[] = {
+    { "145.500 MHz", "145.500 MHz", MENU_ACTION_NONE, NULL, NULL, NULL, 0, 0, 0 },
+    { "SPAN: 12.5 kHz", "SPAN: 12.5 kHz", MENU_ACTION_NONE, NULL, NULL, NULL, 0, 0, 0 },
+    { "Step: 12.5 kHz", "Step: 12.5 kHz", MENU_ACTION_NONE, NULL, NULL, NULL, 0, 0, 0 },
+    { "Peak: 145.2375", "Peak: 145.2375", MENU_ACTION_NONE, NULL, NULL, NULL, 0, 0, 0 },
+};
+
 /* Ana Menü Öğeleri */
 static const menu_item_t items_main[] = {
-    { "1. Telsiz Ayarlari", "1. Radio Settings", MENU_ACTION_SUBMENU, &node_radio_set, NULL, NULL, 0, 0, 0 },
-    { "2. DMR Ayarlari",    "2. DMR Settings",   MENU_ACTION_SUBMENU, &node_dmr_set,   NULL, NULL, 0, 0, 0 },
-    { "3. APRS & GPS",      "3. APRS & GPS",     MENU_ACTION_SUBMENU, &node_aprs_set,  NULL, NULL, 0, 0, 0 },
-    { "4. Bluetooth",       "4. Bluetooth",      MENU_ACTION_SUBMENU, &node_bt_set,    NULL, NULL, 0, 0, 0 },
-    { "5. FM Radyo",        "5. FM Broadcast",   MENU_ACTION_SUBMENU, &node_fm_set,    NULL, NULL, 0, 0, 0 },
-    { "6. Cihaz Bilgisi",   "6. Device Info",    MENU_ACTION_SUBMENU, &node_about,     NULL, NULL, 0, 0, 0 },
+    { "Channel",  "Channel",  MENU_ACTION_SUBMENU, &node_channel_book, NULL, NULL, 0, 0, 0 },
+    { "APRS",     "APRS",     MENU_ACTION_SUBMENU, &node_aprs_set,  NULL, NULL, 0, 0, 0 },
+    { "Scan",     "Scan",     MENU_ACTION_NONE,    NULL,            NULL, NULL, 0, 0, 0 },
+    { "Tools",    "Tools",    MENU_ACTION_SUBMENU, &node_tools,     NULL, NULL, 0, 0, 0 },
+    { "Settings", "Settings", MENU_ACTION_SUBMENU, &node_radio_set,NULL, NULL, 0, 0, 0 },
+    { "Info",     "Info",     MENU_ACTION_SUBMENU, &node_about,     NULL, NULL, 0, 0, 0 },
 };
 
 /* Düğüm tanımları */
@@ -193,7 +242,7 @@ static menu_node_t node_radio_set = {
 static menu_node_t node_dmr_set = {
     .title_tr = "DMR AYARLARI",
     .title_en = "DMR SETTINGS",
-    .parent = &node_main,
+    .parent = &node_radio_set,
     .items = items_dmr_set,
     .item_count = sizeof(items_dmr_set) / sizeof(items_dmr_set[0]),
     .selected_index = 0,
@@ -213,7 +262,7 @@ static menu_node_t node_aprs_set = {
 static menu_node_t node_bt_set = {
     .title_tr = "BLUETOOTH",
     .title_en = "BLUETOOTH",
-    .parent = &node_main,
+    .parent = &node_radio_set,
     .items = items_bt_set,
     .item_count = sizeof(items_bt_set) / sizeof(items_bt_set[0]),
     .selected_index = 0,
@@ -223,11 +272,47 @@ static menu_node_t node_bt_set = {
 static menu_node_t node_fm_set = {
     .title_tr = "FM RADYO",
     .title_en = "FM BROADCAST",
-    .parent = &node_main,
+    .parent = &node_radio_set,
     .items = items_fm_set,
     .item_count = sizeof(items_fm_set) / sizeof(items_fm_set[0]),
     .selected_index = 0,
     .scroll_offset = 0,
+};
+
+static menu_node_t node_tools = {
+    .title_tr = "TOOLS", .title_en = "TOOLS", .parent = &node_main,
+    .items = items_tools, .item_count = sizeof(items_tools) / sizeof(items_tools[0]),
+    .selected_index = 0, .scroll_offset = 0,
+};
+
+static menu_node_t node_aprs_list = {
+    .title_tr = "APRS LIST", .title_en = "APRS LIST", .parent = &node_tools,
+    .items = items_aprs_list, .item_count = sizeof(items_aprs_list) / sizeof(items_aprs_list[0]),
+    .selected_index = 0, .scroll_offset = 0,
+};
+
+static menu_node_t node_signal_finder = {
+    .title_tr = "SIGNAL FINDER", .title_en = "SIGNAL FINDER", .parent = &node_tools,
+    .items = items_signal_finder, .item_count = sizeof(items_signal_finder) / sizeof(items_signal_finder[0]),
+    .selected_index = 0, .scroll_offset = 0,
+};
+
+static menu_node_t node_channel_book = {
+    .title_tr = "CHANNEL BOOK", .title_en = "CHANNEL BOOK", .parent = &node_main,
+    .items = items_channel_book, .item_count = sizeof(items_channel_book) / sizeof(items_channel_book[0]),
+    .selected_index = 0, .scroll_offset = 0,
+};
+
+static menu_node_t node_parrot = {
+    .title_tr = "PARROT", .title_en = "PARROT", .parent = &node_tools,
+    .items = items_parrot, .item_count = sizeof(items_parrot) / sizeof(items_parrot[0]),
+    .selected_index = 0, .scroll_offset = 0,
+};
+
+static menu_node_t node_spectrum = {
+    .title_tr = "SPECTRUM", .title_en = "SPECTRUM", .parent = &node_tools,
+    .items = items_spectrum, .item_count = sizeof(items_spectrum) / sizeof(items_spectrum[0]),
+    .selected_index = 0, .scroll_offset = 0,
 };
 
 static menu_node_t node_about = {
@@ -435,6 +520,105 @@ void ui_menu_render(void)
     display_fill_rect(0, 0, LCD_WIDTH, 16, COLOR_NAVY);
     const char *title = is_tr ? node->title_tr : node->title_en;
     display_draw_string(6, 4, title, COLOR_YELLOW, COLOR_NAVY, 1);
+
+    if (node == &node_main) {
+        /* Referans tasarımındaki 2 sütunlu / 3 satırlı ana menü */
+        const char *labels_tr[] = {"Channel", "APRS", "Scan", "Tools", "Settings", "Info"};
+        const char *labels_en[] = {"Channel", "APRS", "Scan", "Tools", "Settings", "Info"};
+
+        for (uint8_t i = 0; i < node->item_count; i++) {
+            uint8_t col = i % 2;
+            uint8_t row = i / 2;
+            int16_t card_x = (int16_t)(col * 80);
+            int16_t card_y = 18 + (int16_t)(row * 32);
+            bool selected = (i == node->selected_index);
+            uint16_t card_bg = selected ? 0x08A6 : COLOR_BLACK;
+            uint16_t border = selected ? COLOR_CYAN : COLOR_DARKGREY;
+
+            display_fill_rect(card_x + 1, card_y, 78, 30, card_bg);
+            display_fill_rect(card_x + 1, card_y, 78, 1, border);
+            display_fill_rect(card_x + 1, card_y + 29, 78, 1, border);
+            display_fill_rect(card_x + 1, card_y, 1, 30, border);
+            display_fill_rect(card_x + 78, card_y, 1, 30, border);
+
+            const char *label = is_tr ? labels_tr[i] : labels_en[i];
+            display_draw_string(card_x + 8, card_y + 10,
+                                i == 0 ? "CH" : i == 1 ? "@" : i == 2 ? "S" : i == 3 ? "T" : i == 4 ? "*" : "i",
+                                selected ? COLOR_CYAN : COLOR_LIGHTGREY, card_bg, 1);
+            display_draw_string(card_x + 25, card_y + 10, label,
+                                selected ? COLOR_WHITE : COLOR_LIGHTGREY, card_bg, 1);
+        }
+
+        display_fill_rect(0, 114, LCD_WIDTH, 14, 0x18C3);
+        display_draw_string(8, 116, "SELECT", COLOR_GREEN, 0x18C3, 1);
+        display_draw_string(116, 116, "BACK", COLOR_RED, 0x18C3, 1);
+        display_flush();
+        return;
+    }
+
+    if (node == &node_spectrum) {
+        display_fill_rect(0, 18, LCD_WIDTH, 96, COLOR_BLACK);
+        display_draw_string(5, 22, "145.500 MHz  SPAN 12.5k", COLOR_LIGHTGREY, COLOR_BLACK, 1);
+        for (uint8_t i = 0; i < 24; i++) {
+            uint8_t h = 8 + ((i * 11 + (i * i) % 19) % 58);
+            uint16_t col = (i % 4 == 0) ? COLOR_CYAN : COLOR_GREEN;
+            display_fill_rect(6 + i * 6, 112 - h, 4, h, col);
+        }
+        display_draw_string(82, 86, "145.2375", COLOR_YELLOW, COLOR_BLACK, 1);
+        display_fill_rect(0, 114, LCD_WIDTH, 14, 0x18C3);
+        display_draw_string(8, 116, "TUNE", COLOR_GREEN, 0x18C3, 1);
+        display_draw_string(116, 116, "BACK", COLOR_RED, 0x18C3, 1);
+        display_flush();
+        return;
+    }
+
+    if (node == &node_signal_finder) {
+        display_fill_rect(0, 18, LCD_WIDTH, 96, COLOR_BLACK);
+        display_draw_string(6, 34, "S7", COLOR_WHITE, COLOR_BLACK, 2);
+        display_draw_string(70, 34, "145.500 MHz", COLOR_LIGHTGREY, COLOR_BLACK, 1);
+        display_draw_string(70, 52, "peak 145.2375", COLOR_CYAN, COLOR_BLACK, 1);
+        for (uint8_t i = 0; i < 16; i++) {
+            uint8_t h = 18 + ((i * 7) % 34);
+            display_fill_rect(5 + i * 9, 112 - h, 6, h, i < 12 ? 0x08A6 : COLOR_DARKGREY);
+        }
+        display_fill_rect(0, 114, LCD_WIDTH, 14, 0x18C3);
+        display_draw_string(8, 116, "PEAK", COLOR_GREEN, 0x18C3, 1);
+        display_draw_string(116, 116, "BACK", COLOR_RED, 0x18C3, 1);
+        display_flush();
+        return;
+    }
+
+    if (node == &node_parrot) {
+        display_fill_rect(0, 18, LCD_WIDTH, 96, COLOR_BLACK);
+        display_draw_string(6, 32, "Parrot", COLOR_YELLOW, COLOR_BLACK, 2);
+        display_draw_string(8, 66, "IN  VHF  145.500", COLOR_CYAN, COLOR_BLACK, 1);
+        display_draw_string(8, 82, "OUT UHF 433.500", COLOR_CYAN, COLOR_BLACK, 1);
+        display_draw_string(8, 98, "TONE CTCSS 88.5", COLOR_LIGHTGREY, COLOR_BLACK, 1);
+        display_draw_string(8, 112, "TX 5/10 min", COLOR_LIGHTGREY, COLOR_BLACK, 1);
+        display_fill_rect(0, 114, LCD_WIDTH, 14, 0x18C3);
+        display_draw_string(8, 116, "REC", COLOR_YELLOW, 0x18C3, 1);
+        display_draw_string(116, 116, "BACK", COLOR_RED, 0x18C3, 1);
+        display_flush();
+        return;
+    }
+
+    if (node == &node_aprs_list) {
+        display_fill_rect(0, 18, LCD_WIDTH, 96, COLOR_BLACK);
+        display_draw_string(8, 24, "TA4OHN-7", COLOR_CYAN, COLOR_BLACK, 1);
+        display_draw_string(92, 24, "15.2km", COLOR_LIGHTGREY, COLOR_BLACK, 1);
+        display_draw_string(132, 24, "2s", COLOR_LIGHTGREY, COLOR_BLACK, 1);
+        display_draw_string(8, 52, "TA1ABC-7", COLOR_LIGHTGREY, COLOR_BLACK, 1);
+        display_draw_string(92, 52, "42km", COLOR_LIGHTGREY, COLOR_BLACK, 1);
+        display_draw_string(132, 52, "5m", COLOR_LIGHTGREY, COLOR_BLACK, 1);
+        display_draw_string(8, 80, "TA1HZ-7", COLOR_LIGHTGREY, COLOR_BLACK, 1);
+        display_draw_string(92, 80, "120km", COLOR_LIGHTGREY, COLOR_BLACK, 1);
+        display_draw_string(132, 80, "1h", COLOR_LIGHTGREY, COLOR_BLACK, 1);
+        display_fill_rect(0, 114, LCD_WIDTH, 14, 0x18C3);
+        display_draw_string(8, 116, "OPEN", COLOR_GREEN, 0x18C3, 1);
+        display_draw_string(116, 116, "BACK", COLOR_RED, 0x18C3, 1);
+        display_flush();
+        return;
+    }
 
     /* Sayfa indeksi (örn: 1/5) */
     char idx_str[10];

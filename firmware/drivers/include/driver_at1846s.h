@@ -100,6 +100,8 @@ extern "C" {
 /* Reg 0x30 bit maskeleri */
 #define AT1846S_CH_MODE_25KHZ       (0x3 << 12)
 #define AT1846S_CH_MODE_12_5KHZ     (0x0 << 12)
+#define AT1846S_BW_12_5KHZ          0
+#define AT1846S_BW_25KHZ            1
 #define AT1846S_CH_MODE_TX_ON       (1 << 6)
 #define AT1846S_CH_MODE_RX_ON       (1 << 5)
 
@@ -208,6 +210,9 @@ int16_t at1846s_get_rssi(void);
 
 /** @brief PLL kilit durumu (reg 0x0D[15]). */
 bool at1846s_is_locked(void);
+
+/** @brief Kanal bant genişliği ayarla: 0=12.5 kHz, 1=25 kHz. */
+int  at1846s_set_bandwidth(uint8_t bandwidth);
 
 /** @brief Squelch eşiği ayarla (0–8). */
 int  at1846s_set_squelch(uint8_t level);

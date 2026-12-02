@@ -203,10 +203,22 @@ void radio_core_process(void)
     }
 
     /* Tarayıcı durum makinesi tick */
-    scanner_process();
+    if (s_radio.state == RADIO_STATE_TX) {
+        scanner_stop();
+    } else {
+        scanner_process();
+    }
     scanner_status_t sc_stat;
     scanner_get_status(&sc_stat);
-    s_radio.scan_active = (sc_stat.state == SCAN_STATE_SCANNING);
+    bool scan_active = (sc_stat.state != SCAN_STATE_IDLE);
+    if (s_radio.scan_active && !scan_active &&
+        s_radio.state != RADIO_STATE_TX && s_radio.state != RADIO_STATE_ERROR) {
+        /* Scanning changes the RF tune directly. Restore the selected VFO when it ends. */
+        if (radio_apply_vfo_channel(s_radio.active_vfo) != 0) {
+            s_radio.state = RADIO_STATE_ERROR;
+        }
+    }
+    s_radio.scan_active = scan_active;
 
     /* APRS aralığı yapılandırmadaki saniye değerinden alınır. */
     if (s_aprs_beacon_interval_ms > 0 &&
@@ -292,6 +304,9 @@ int radio_core_start_tx(void)
     }
 
     if (audio_codec_set_path(AUDIO_PATH_SPEAKER, false) != 0) return -4;
+
+    /* A scan must never retune the RF transceiver while a transmission is active. */
+    scanner_stop();
 
     if (at1846s_rx_off() != 0) return -2;
     if (at1846s_set_frequency(ch->tx_freq_hz) != 0) {

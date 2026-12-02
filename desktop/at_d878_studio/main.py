@@ -12,6 +12,7 @@ import csv
 import math
 import itertools
 import hashlib
+from datetime import datetime
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPushButton, QTableWidget, QTableWidgetItem, QStackedWidget,
@@ -19,7 +20,7 @@ from PySide6.QtWidgets import (
     QStatusBar, QMessageBox, QComboBox, QFileDialog, QProgressBar,
     QTextEdit, QCheckBox, QGroupBox, QRadioButton, QButtonGroup,
     QLineEdit, QHeaderView, QFrame, QSpinBox, QSlider, QTabWidget,
-    QSplitter, QGridLayout
+    QSplitter, QGridLayout, QScrollArea
 )
 from PySide6.QtCore import Qt, QThread, Signal, QTimer, QSettings, QStandardPaths
 from PySide6.QtGui import QPixmap, QColor, QFont, QPainter, QBrush, QPen, QImageReader
@@ -118,15 +119,20 @@ class HandshakeThread(QThread):
 class FirmwareAnalysisThread(QThread):
     result_signal = Signal(object)
 
-    def __init__(self, filepath, max_cycles=5000):
+    def __init__(self, filepath, max_cycles=5000, hardware_inputs=None):
         super().__init__()
         self.filepath = filepath
         self.max_cycles = max_cycles
+        self.hardware_inputs = hardware_inputs or {}
 
     def run(self):
         emulator = FirmwareEmulator()
         try:
-            report = emulator.analyze_and_emulate(self.filepath, max_cycles=self.max_cycles)
+            report = emulator.analyze_and_emulate(
+                self.filepath,
+                max_cycles=self.max_cycles,
+                hardware_inputs=self.hardware_inputs,
+            )
         except Exception as exc:
             report = FirmwareReport()
             report.filepath = self.filepath
@@ -168,9 +174,22 @@ class RadioLCDWidget(QWidget):
         self.gps_active = True
         self.bt_active = True
         self.rssi_level = 4 # 0..4
+        self.aprs_active = True
+        self.clock_text = "21:07"
+        self.zone_name = "ANTALYA"
+        self.aprs_caller = "TA4OHN"
+        self.aprs_distance = "15.2km"
+
+        self.clock_timer = QTimer(self)
+        self.clock_timer.setInterval(1000)
+        self.clock_timer.timeout.connect(self._refresh_clock)
+        self.clock_timer.start()
+        self._refresh_clock()
+
         # Firmware kimliği: "none" | "stock" | "open"
         self.firmware_type = "none"
         self.firmware_banner = ""
+        self.firmware_preview_active = False
 
         # Menü Navigasyon Sistemi (AnyTone D878 Birebir)
         self.menu_active = False
@@ -179,13 +198,14 @@ class RadioLCDWidget(QWidget):
         self.menu_scroll = 0
         self.menus = {
             "main": {
-                "title": "ANA MENU",
+                "title": "Menu",
                 "items": [
-                    {"name": "1. Telsiz Ayarlari", "type": "sub", "sub": "radio"},
-                    {"name": "2. DMR Ayarlari",    "type": "sub", "sub": "dmr"},
-                    {"name": "3. APRS & GPS",      "type": "sub", "sub": "aprs"},
-                    {"name": "4. Bluetooth",       "type": "sub", "sub": "bt"},
-                    {"name": "5. Cihaz Bilgisi",   "type": "sub", "sub": "about"},
+                    {"name": "Channel",  "type": "sub", "sub": "channel_book", "icon": "▰"},
+                    {"name": "APRS",     "type": "sub", "sub": "aprs",  "icon": "⌖"},
+                    {"name": "Scan",     "type": "action", "icon": "◉"},
+                    {"name": "Tools",    "type": "sub", "sub": "tools", "icon": "⚙"},
+                    {"name": "Settings", "type": "sub", "sub": "radio", "icon": "⚙"},
+                    {"name": "Info",     "type": "sub", "sub": "about", "icon": "i"},
                 ]
             },
             "radio": {
@@ -198,11 +218,14 @@ class RadioLCDWidget(QWidget):
                     {"name": "Ekran Isigi",  "type": "val", "values": ["10 s", "30 s", "SUREKLI"], "val_idx": 0},
                     {"name": "Parlaklik",    "type": "val", "values": ["1", "2", "3", "4", "5"], "val_idx": 3},
                     {"name": "Dil Secimi",   "type": "val", "values": ["TURKCE", "ENGLISH"], "val_idx": 0},
+                    {"name": "DMR Ayarlari", "type": "sub", "sub": "dmr"},
+                    {"name": "Bluetooth",    "type": "sub", "sub": "bt"},
+                    {"name": "FM Radyo",     "type": "sub", "sub": "fm"},
                 ]
             },
             "dmr": {
                 "title": "DMR AYARLARI",
-                "parent": "main",
+                "parent": "radio",
                 "items": [
                     {"name": "Renk Kodu",    "type": "val", "values": ["CC 1", "CC 2", "CC 3"], "val_idx": 0},
                     {"name": "Zaman Slotu",  "type": "val", "values": ["Slot 1", "Slot 2"], "val_idx": 0},
@@ -222,10 +245,79 @@ class RadioLCDWidget(QWidget):
             },
             "bt": {
                 "title": "BLUETOOTH",
-                "parent": "main",
+                "parent": "radio",
                 "items": [
                     {"name": "BT Gucu",      "type": "val", "values": ["[KPLI]", "[ACIK]"], "val_idx": 0},
                     {"name": "Baglanti",     "type": "val", "values": ["Bos"], "val_idx": 0},
+                ]
+            },
+            "tools": {
+                "title": "Tools",
+                "parent": "main",
+                "items": [
+                    {"name": "Signal finder", "type": "sub", "sub": "signal_finder"},
+                    {"name": "Spectrum", "type": "sub", "sub": "spectrum"},
+                    {"name": "APRS list", "type": "sub", "sub": "aprs_list"},
+                    {"name": "Parrot", "type": "sub", "sub": "parrot"},
+                ]
+            },
+            "aprs_list": {
+                "title": "APRS list",
+                "parent": "tools",
+                "items": [
+                    {"name": "TA1ABC-7", "type": "val", "values": ["15 km"], "val_idx": 0},
+                    {"name": "TA1HZ-7", "type": "val", "values": ["42 km"], "val_idx": 0},
+                    {"name": "TA4OHN-7", "type": "val", "values": ["3 km"], "val_idx": 0},
+                ]
+            },
+            "signal_finder": {
+                "title": "Signal finder",
+                "parent": "tools",
+                "items": [
+                    {"name": "Sinyal", "type": "val", "values": ["S9+10"], "val_idx": 0},
+                    {"name": "Frekans", "type": "val", "values": ["145.500 MHz"], "val_idx": 0},
+                    {"name": "Peak", "type": "val", "values": ["145.525 MHz"], "val_idx": 0},
+                ]
+            },
+            "channel_book": {
+                "title": "Channel book",
+                "parent": "main",
+                "items": [
+                    {"name": "1", "type": "val", "values": ["145.500 MHz / FM"], "val_idx": 0},
+                    {"name": "2", "type": "val", "values": ["Simplex 2 / 140.0000"], "val_idx": 0},
+                    {"name": "3", "type": "val", "values": ["Repeater / 430.8750"], "val_idx": 0},
+                    {"name": "4", "type": "val", "values": ["DMR / 145.8000"], "val_idx": 0},
+                ]
+            },
+            "fm": {
+                "title": "FM RADYO",
+                "parent": "radio",
+                "items": [
+                    {"name": "FM Gucu", "type": "val", "values": ["[KAPALI]", "[ACIK]"], "val_idx": 0},
+                    {"name": "Frekans", "type": "val", "values": ["100.0 MHz"], "val_idx": 0},
+                    {"name": "Kanal Ara", "type": "action", "val": "[ARA]"},
+                    {"name": "Ses Seviyesi", "type": "val", "values": ["12"], "val_idx": 0},
+                ]
+            },
+            "parrot": {
+                "title": "Parrot",
+                "parent": "tools",
+                "items": [
+                    {"name": "Mode", "type": "val", "values": ["Cross-band"], "val_idx": 0},
+                    {"name": "Listen", "type": "val", "values": ["145.500 MHz"], "val_idx": 0},
+                    {"name": "Replay", "type": "val", "values": ["433.500 MHz"], "val_idx": 0},
+                    {"name": "Delay", "type": "val", "values": ["2 s"], "val_idx": 0},
+                    {"name": "TX limit", "type": "val", "values": ["5 / 10 min"], "val_idx": 0},
+                ]
+            },
+            "spectrum": {
+                "title": "Spectrum",
+                "parent": "tools",
+                "items": [
+                    {"name": "Aralik", "type": "val", "values": ["SPAN 12.5k"], "val_idx": 0},
+                    {"name": "Merkez", "type": "val", "values": ["145.500 MHz"], "val_idx": 0},
+                    {"name": "Adim", "type": "val", "values": ["12.5 kHz"], "val_idx": 0},
+                    {"name": "Peak", "type": "val", "values": ["145.2375 MHz"], "val_idx": 0},
                 ]
             },
             "about": {
@@ -241,10 +333,18 @@ class RadioLCDWidget(QWidget):
             }
         }
 
+    def _refresh_clock(self):
+        self.clock_text = datetime.now().strftime("%H:%M")
+        self.update()
+
     def menu_up(self):
         if not self.menu_active:
             return
         m = self.menus[self.current_menu_id]
+        if self.current_menu_id == "main":
+            self.menu_selected = (self.menu_selected - 2) % len(m["items"])
+            self.update()
+            return
         if self.menu_selected > 0:
             self.menu_selected -= 1
             if self.menu_selected < self.menu_scroll:
@@ -259,6 +359,10 @@ class RadioLCDWidget(QWidget):
         if not self.menu_active:
             return
         m = self.menus[self.current_menu_id]
+        if self.current_menu_id == "main":
+            self.menu_selected = (self.menu_selected + 2) % len(m["items"])
+            self.update()
+            return
         if self.menu_selected < len(m["items"]) - 1:
             self.menu_selected += 1
             if self.menu_selected >= self.menu_scroll + 5:
@@ -388,55 +492,140 @@ class RadioLCDWidget(QWidget):
             m = self.menus[self.current_menu_id]
             # 1. Üst Başlık Çubuğu
             painter.fillRect(0, 0, 160, 16, QColor("#0F172A"))
-            painter.setPen(QColor("#FBBF24"))
-            painter.setFont(QFont("Segoe UI", 7, QFont.Bold))
-            painter.drawText(6, 12, m["title"])
+            if self.firmware_preview_active:
+                if self.firmware_type == "open":
+                    preview_title = "OPEN CANDIDATE"
+                    preview_color = "#34D399"
+                else:
+                    preview_title = "GENERIC MOCK"
+                    preview_color = "#FBBF24"
+                painter.setPen(QColor(preview_color))
+                painter.setFont(QFont("Segoe UI", 6, QFont.Bold))
+                painter.drawText(6, 12, preview_title)
+            else:
+                painter.setPen(QColor("#FBBF24"))
+                painter.setFont(QFont("Segoe UI", 7, QFont.Bold))
+                painter.drawText(6, 12, m["title"])
 
             painter.setPen(QColor("#FFFFFF"))
             painter.setFont(QFont("Segoe UI", 6))
             page_info = f"{self.menu_selected + 1}/{len(m['items'])}"
             painter.drawText(130, 12, page_info)
 
-            # 2. Menü Satırları (18..112)
-            visible_count = min(5, len(m["items"]) - self.menu_scroll)
-            for i in range(visible_count):
-                idx = self.menu_scroll + i
-                item = m["items"][idx]
-                is_sel = (idx == self.menu_selected)
+            if self.current_menu_id in ("aprs_list", "signal_finder", "channel_book", "parrot", "spectrum"):
+                painter.fillRect(0, 18, 160, 96, QColor("#050A12"))
+                if self.current_menu_id == "aprs_list":
+                    rows = [("TA4OHN-7", "15.2km", "2s"), ("TA1ABC-7", "42km", "5m"), ("TA1HZ-7", "120km", "1h")]
+                    for i, (call, dist, age) in enumerate(rows):
+                        y = 22 + i * 28
+                        painter.setPen(QColor("#38BDF8") if i == self.menu_selected else QColor("#94A3B8"))
+                        painter.setFont(QFont("Consolas", 7, QFont.Bold))
+                        painter.drawText(8, y + 12, call)
+                        painter.drawText(92, y + 12, dist)
+                        painter.drawText(132, y + 12, age)
+                elif self.current_menu_id == "signal_finder":
+                    painter.setPen(QColor("#E2E8F0")); painter.setFont(QFont("Consolas", 22, QFont.Bold))
+                    painter.drawText(6, 58, "S7")
+                    painter.setFont(QFont("Consolas", 7)); painter.drawText(70, 58, "145.500 MHz")
+                    painter.drawText(70, 72, "peak: 145.2375")
+                    painter.setPen(QColor("#38BDF8"))
+                    for i in range(16):
+                        h = 18 + ((i * 7) % 34)
+                        painter.fillRect(5 + i * 9, 112 - h, 6, h, QColor("#1D4ED8") if i < 12 else QColor("#334155"))
+                elif self.current_menu_id == "channel_book":
+                    rows = [("1", "APRS", "145.500"), ("2", "Simplex 2", "140.0000"), ("3", "Repeater", "430.8750"), ("4", "DMR", "145.8000")]
+                    for i, (n, name, freq) in enumerate(rows):
+                        y = 22 + i * 22
+                        selected = i == self.menu_selected
+                        painter.fillRect(0, y - 2, 160, 20, QColor("#14345A") if selected else QColor("#050A12"))
+                        painter.setPen(QColor("#38BDF8") if selected else QColor("#94A3B8")); painter.setFont(QFont("Consolas", 6))
+                        painter.drawText(4, y + 10, n); painter.drawText(18, y + 10, name)
+                        painter.setPen(QColor("#CBD5E1")); painter.drawText(88, y + 10, freq)
+                elif self.current_menu_id == "parrot":
+                    painter.setPen(QColor("#FBBF24")); painter.setFont(QFont("Consolas", 13, QFont.Bold))
+                    painter.drawText(6, 46, "Parrot")
+                    painter.setPen(QColor("#38BDF8")); painter.setFont(QFont("Segoe UI", 7))
+                    painter.drawText(8, 66, "IN   VHF   145.500")
+                    painter.drawText(8, 82, "OUT  UHF   433.500")
+                    painter.drawText(8, 98, "TONE  CTCSS 88.5")
+                    painter.drawText(8, 112, "TX limit 5 / 10 min")
+                elif self.current_menu_id == "spectrum":
+                    painter.setPen(QColor("#CBD5E1")); painter.setFont(QFont("Consolas", 7, QFont.Bold))
+                    painter.drawText(5, 28, "145.500 MHz   SPAN 12.5k")
+                    painter.setPen(QColor("#38BDF8")); painter.drawLine(5, 112, 155, 112)
+                    for i in range(24):
+                        h = 8 + ((i * 11 + (i * i) % 19) % 58)
+                        painter.fillRect(6 + i * 6, 112 - h, 4, h, QColor("#10B981") if i % 4 else QColor("#38BDF8"))
+                    painter.setPen(QColor("#FBBF24")); painter.drawText(82, 86, "145.2375")
+                painter.fillRect(0, 114, 160, 14, QColor("#1E293B"))
+                painter.setPen(QColor("#10B981")); painter.setFont(QFont("Segoe UI", 6, QFont.Bold))
+                painter.drawText(8, 124, "[SEC]"); painter.setPen(QColor("#EF4444")); painter.drawText(125, 124, "[GERI]")
+                return
 
-                row_y = 18 + (i * 19)
-                row_bg = QColor("#09182B") if is_sel else QColor("#050A12")
-                painter.fillRect(0, row_y, 160, 18, row_bg)
-                if is_sel:
-                    painter.setPen(QPen(QColor("#1E3A5F"), 1))
-                    painter.drawRect(0, row_y, 159, 18)
+            if self.current_menu_id == "main":
+                # Referans tasarımındaki 2 sütunlu / 3 satırlı ana menü kartları
+                card_w, card_h = 79, 31
+                for idx, item in enumerate(m["items"]):
+                    col = idx % 2
+                    row = idx // 2
+                    card_x = col * 80
+                    card_y = 18 + row * 32
+                    is_sel = idx == self.menu_selected
+                    card_bg = QColor("#14345A") if is_sel else QColor("#08111F")
+                    painter.fillRect(card_x + 1, card_y, card_w - 2, card_h - 1, card_bg)
+                    painter.setPen(QPen(QColor("#38BDF8") if is_sel else QColor("#334155"), 1))
+                    painter.drawRect(card_x + 1, card_y, card_w - 2, card_h - 1)
 
-                # İmleç
-                if is_sel:
-                    painter.setPen(QColor("#FBBF24"))
-                    painter.setFont(QFont("Segoe UI", 7, QFont.Bold))
-                    painter.drawText(4, row_y + 13, "▶")
+                    painter.setPen(QColor("#38BDF8") if is_sel else QColor("#94A3B8"))
+                    painter.setFont(QFont("Segoe UI", 10, QFont.Bold))
+                    painter.drawText(card_x + 8, card_y + 15, item.get("icon", ""))
 
-                # Metin
-                painter.setPen(QColor("#FFFFFF") if is_sel else QColor("#94A3B8"))
-                painter.setFont(QFont("Segoe UI", 6, QFont.Bold if is_sel else QFont.Normal))
-                painter.drawText(14, row_y + 13, item["name"])
+                    painter.setPen(QColor("#FFFFFF") if is_sel else QColor("#CBD5E1"))
+                    painter.setFont(QFont("Segoe UI", 7, QFont.Bold if is_sel else QFont.Normal))
+                    painter.drawText(card_x + 25, card_y + 17, item["name"])
 
-                # Değer
-                val_text = ""
-                if item.get("type") == "sub":
-                    val_text = ">>"
-                elif item.get("type") == "val":
-                    vals = item["values"]
-                    v_idx = item.get("val_idx", 0)
-                    val_text = vals[v_idx]
-                elif item.get("type") == "action":
-                    val_text = item.get("val", "")
+                    if is_sel:
+                        painter.setPen(QColor("#FBBF24"))
+                        painter.setFont(QFont("Segoe UI", 5, QFont.Bold))
+                        painter.drawText(card_x + 25, card_y + 27, "SEC")
+            else:
+                # Alt menüler: geniş, tek sütunlu ayar listeleri
+                visible_count = min(5, len(m["items"]) - self.menu_scroll)
+                for i in range(visible_count):
+                    idx = self.menu_scroll + i
+                    item = m["items"][idx]
+                    is_sel = (idx == self.menu_selected)
 
-                if val_text:
-                    painter.setPen(QColor("#FBBF24") if is_sel else QColor("#38BDF8"))
-                    painter.setFont(QFont("Segoe UI", 6, QFont.Bold))
-                    painter.drawText(106, row_y + 13, val_text)
+                    row_y = 18 + (i * 19)
+                    row_bg = QColor("#09182B") if is_sel else QColor("#050A12")
+                    painter.fillRect(0, row_y, 160, 18, row_bg)
+                    if is_sel:
+                        painter.setPen(QPen(QColor("#1E3A5F"), 1))
+                        painter.drawRect(0, row_y, 159, 18)
+
+                    if is_sel:
+                        painter.setPen(QColor("#FBBF24"))
+                        painter.setFont(QFont("Segoe UI", 7, QFont.Bold))
+                        painter.drawText(4, row_y + 13, "▶")
+
+                    painter.setPen(QColor("#FFFFFF") if is_sel else QColor("#94A3B8"))
+                    painter.setFont(QFont("Segoe UI", 6, QFont.Bold if is_sel else QFont.Normal))
+                    painter.drawText(14, row_y + 13, item["name"])
+
+                    val_text = ""
+                    if item.get("type") == "sub":
+                        val_text = ">>"
+                    elif item.get("type") == "val":
+                        vals = item["values"]
+                        v_idx = item.get("val_idx", 0)
+                        val_text = vals[v_idx]
+                    elif item.get("type") == "action":
+                        val_text = item.get("val", "")
+
+                    if val_text:
+                        painter.setPen(QColor("#FBBF24") if is_sel else QColor("#38BDF8"))
+                        painter.setFont(QFont("Segoe UI", 6, QFont.Bold))
+                        painter.drawText(106, row_y + 13, val_text)
 
             # 3. Alt Yumuşak Tuşlar
             painter.fillRect(0, 114, 160, 14, QColor("#1E293B"))
@@ -452,7 +641,7 @@ class RadioLCDWidget(QWidget):
         painter.setPen(QPen(QColor("#334155"), 1))
         painter.drawLine(0, 14, 160, 14)
 
-        # Firmware banner (sol köşe — yalnızca firmware yüklendiğinde)
+        # Üst durum çubuğu — APRS/saati sola, güç, ağ ve pil durumunu sağa yerleştirir
         if self.firmware_type == "open":
             painter.fillRect(0, 0, 44, 14, QColor("#064E3B"))
             painter.setPen(QColor("#34D399"))
@@ -467,6 +656,13 @@ class RadioLCDWidget(QWidget):
             x_start = 38
         else:
             x_start = 2    # Banner yok, normal layout
+
+        # APRS durumu ve saat (banner olmadığında hedef ekran düzeni)
+        if self.firmware_type == "none":
+            painter.setPen(QColor("#38BDF8" if self.aprs_active else "#64748B"))
+            painter.setFont(QFont("Consolas", 5, QFont.Bold))
+            painter.drawText(2, 10, f"APRS  {self.clock_text}")
+            x_start = 52
 
         # S-Metre / Anten (Sol, banner sonrası)
         painter.setPen(QColor("#38BDF8"))
@@ -522,10 +718,10 @@ class RadioLCDWidget(QWidget):
             painter.setFont(QFont("Segoe UI", 7, QFont.Bold))
             painter.drawText(3, 26, "▶")
 
-        # Kanal Adı ve Mod
+        # Kanal Adı, mod ve A/VFO durumu
         painter.setPen(QColor("#94A3B8"))
         painter.setFont(QFont("Segoe UI", 6, QFont.Bold))
-        painter.drawText(14, 26, self.vfo_a_name)
+        painter.drawText(14, 26, f"A  {self.vfo_a_name}")
         
         mode_a_col = QColor("#38BDF8") if self.vfo_a_mode == "FM" else QColor("#A78BFA")
         painter.setPen(mode_a_col)
@@ -539,7 +735,7 @@ class RadioLCDWidget(QWidget):
         # Alt Bilgi (Ton / Zone)
         painter.setPen(QColor("#64748B"))
         painter.setFont(QFont("Segoe UI", 6))
-        painter.drawText(14, 58, f"ZONE: TURKIYE | {self.vfo_a_tone}")
+        painter.drawText(14, 58, f"RX  12m Calling  {self.zone_name}")
 
         # 3. VFO B KUTUSU (67..113)
         is_b = (self.active_vfo == "B")
@@ -555,7 +751,7 @@ class RadioLCDWidget(QWidget):
 
         painter.setPen(QColor("#94A3B8"))
         painter.setFont(QFont("Segoe UI", 6, QFont.Bold))
-        painter.drawText(14, 77, self.vfo_b_name)
+        painter.drawText(14, 77, f"B  {self.vfo_b_name}")
 
         mode_b_col = QColor("#38BDF8") if self.vfo_b_mode == "FM" else QColor("#A78BFA")
         painter.setPen(mode_b_col)
@@ -567,7 +763,7 @@ class RadioLCDWidget(QWidget):
 
         painter.setPen(QColor("#64748B"))
         painter.setFont(QFont("Segoe UI", 6))
-        painter.drawText(14, 107, f"{self.vfo_b_tg} | {self.vfo_b_ts} | CC: 1")
+        painter.drawText(14, 107, f"{self.vfo_b_tg}  |  {self.vfo_b_ts}  |  CC:1")
 
         # 4. ALT YUMUŞAK TUŞLAR (114..128)
         painter.fillRect(0, 114, 160, 14, QColor("#1E293B") if not self.is_tx else QColor("#7F1D1D"))
@@ -942,14 +1138,28 @@ class AnyToneHandsetWidget(QFrame):
 class ATD878Studio(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("AT-D878 Studio | Kanal, DMR ve firmware araçları v0.4.0")
+        self.setWindowTitle("AT-D878 Studio")
         self.resize(1260, 840)
-        self.setMinimumSize(1020, 700)
+        self.setMinimumSize(960, 640)
 
         self.settings = QSettings("AnyTone", "AT-D878 Studio")
         self.workspace_dir = QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation)
         self.workspace_path = os.path.join(self.workspace_dir, "workspace.json")
         self.workspace_data = self._read_workspace()
+        self.dashboard_metric_labels = {}
+        self.page_metadata = [
+            ("Genel Bakış", "Yerel çalışma alanının özeti ve proje sınırları."),
+            ("Kanallar", "Yerel kanal listesi. Değişiklikler telsize gönderilmez."),
+            ("Bölgeler", "Kanal bölgelerini bu bilgisayarda düzenleyin."),
+            ("Kişiler", "DMR kişileri ve talkgroup kayıtlarını yerel yönetin."),
+            ("WebCPS", "Kodplug paketlerini içe/dışa aktarın veya yerel şablon kullanın."),
+            ("APRS & GPS", "APRS/GPS ayar taslağı. RF yayını veya canlı GPS verisi yoktur."),
+            ("Telsiz ayarları", "Tuş ve tercih taslakları. Cihaza uygulanmaz."),
+            ("Simülatör", "LCD maketi ve sınırlı CPU analizi; gerçek ekran emülasyonu değildir."),
+            ("Açılış görseli", "Açılış resmi önizlemesi ve yerel format kontrolü."),
+            ("Firmware ön kontrolü", "Dosya ön kontrolü. Gerçek firmware yazma devre dışıdır."),
+            ("Belgeler", "Proje notları ve donanım referansları."),
+        ]
         self.handshake_thread = None
         self.flash_thread = None
         self.analysis_thread = None
@@ -988,6 +1198,7 @@ class ATD878Studio(QMainWindow):
             self.load_sample_contacts()
         if not self._restore_table("data/zones", self.table_zones):
             self.load_default_zones()
+        self._update_dashboard_summary()
 
     @staticmethod
     def _find_project_root():
@@ -1098,6 +1309,7 @@ class ATD878Studio(QMainWindow):
                     pass
 
     def _schedule_workspace_save(self, *_args):
+        self._update_dashboard_summary()
         if hasattr(self, "autosave_timer"):
             self.autosave_timer.start()
 
@@ -1123,8 +1335,22 @@ class ATD878Studio(QMainWindow):
             with open(temporary_path, "w", encoding="utf-8") as destination:
                 json.dump(self.workspace_data, destination, ensure_ascii=False, separators=(",", ":"))
             os.replace(temporary_path, self.workspace_path)
+            self._update_dashboard_summary()
         except OSError as exc:
             self.statusBar().showMessage(f"Çalışma verileri kaydedilemedi: {exc}", 10000)
+
+    def _update_dashboard_summary(self):
+        if not self.dashboard_metric_labels:
+            return
+        tables = {
+            "Channels": getattr(self, "table_channels", None),
+            "Zones": getattr(self, "table_zones", None),
+            "Contacts": getattr(self, "table_contacts", None),
+        }
+        for name, table in tables.items():
+            label = self.dashboard_metric_labels.get(name)
+            if label and table:
+                label.setText(f"{table.rowCount():,}")
 
     def closeEvent(self, event):
         active_threads = [thread for thread in (self.handshake_thread, self.flash_thread, self.analysis_thread, self.webcps_thread) if thread and thread.isRunning()]
@@ -1155,113 +1381,115 @@ class ATD878Studio(QMainWindow):
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
 
-        # 1. ÜST HEADER
         header = QWidget()
         header.setObjectName("header")
         header_layout = QHBoxLayout(header)
-        header_layout.setContentsMargins(18, 10, 18, 10)
+        header_layout.setContentsMargins(20, 10, 20, 10)
+        header_layout.setSpacing(18)
 
-        title_layout = QHBoxLayout()
-        title_layout.setSpacing(10)
-        title_lbl = QLabel("AT-D878 STUDIO")
+        brand = QVBoxLayout()
+        brand.setSpacing(1)
+        title_lbl = QLabel("AT-D878 Studio")
         title_lbl.setObjectName("app_title")
-        badge_lbl = QLabel("OPEN FIRMWARE")
-        badge_lbl.setObjectName("app_badge")
-        hw_lbl = QLabel("D878UV2A-BORD")
-        hw_lbl.setObjectName("hw_badge")
-        call_lbl = QLabel("TA5THK")
-        call_lbl.setStyleSheet("background-color: #064E3B; color: #34D399; border: 1px solid #059669; font-weight: 700; font-size: 11px; padding: 2px 8px; border-radius: 4px;")
-        
-        title_layout.addWidget(title_lbl)
-        title_layout.addWidget(badge_lbl)
-        title_layout.addWidget(hw_lbl)
-        title_layout.addWidget(call_lbl)
-        header_layout.addLayout(title_layout)
+        subtitle_lbl = QLabel("Yerel CPS çalışma alanı · Gerçek firmware yazımı kapalı")
+        subtitle_lbl.setObjectName("app_subtitle")
+        brand.addWidget(title_lbl)
+        brand.addWidget(subtitle_lbl)
+        header_layout.addLayout(brand)
+        header_layout.addStretch(1)
 
-        header_layout.addStretch()
-
-        # Port ve Bağlantı Kontrolleri
-        port_box = QHBoxLayout()
-        port_box.setSpacing(8)
-        self.conn_indicator = QLabel("● HAZIR")
-        self.conn_indicator.setStyleSheet("color: #10B981; font-weight: 700; font-size: 11px;")
-        port_box.addWidget(self.conn_indicator)
-
+        connection_box = QHBoxLayout()
+        connection_box.setSpacing(8)
+        self.conn_indicator = QLabel("Telsiz bağlı değil")
+        self.conn_indicator.setObjectName("connection_state")
+        connection_box.addWidget(self.conn_indicator)
         self.port_combo = QComboBox()
-        self.port_combo.setMinimumWidth(180)
+        self.port_combo.setMinimumWidth(150)
+        self.port_combo.setToolTip("Yalnızca bağlantı/model el sıkışma testi için seri port seçin.")
         self.refresh_ports()
-        port_box.addWidget(self.port_combo)
+        connection_box.addWidget(self.port_combo)
 
         btn_refresh = QPushButton("⟳")
+        btn_refresh.setObjectName("icon_button")
         btn_refresh.setToolTip("Portları Yenile")
-        btn_refresh.setFixedWidth(32)
+        btn_refresh.setFixedWidth(36)
         btn_refresh.clicked.connect(self.refresh_ports)
-        port_box.addWidget(btn_refresh)
+        connection_box.addWidget(btn_refresh)
 
-        self.btn_connect = QPushButton("🔗 Bağlan & Test Et")
-        self.btn_connect.setProperty("class", "success")
-        self.btn_connect.setToolTip("AnyTone Telsiz ile USB üzerinden el sıkış ve model doğrula")
+        self.btn_connect = QPushButton("Modeli doğrula")
+        self.btn_connect.setProperty("class", "primary")
+        self.btn_connect.setToolTip("Seçili seri portta yalnızca model el sıkışma testi yapar; yazma yapmaz.")
         self.btn_connect.clicked.connect(self.test_device_handshake)
-        port_box.addWidget(self.btn_connect)
+        connection_box.addWidget(self.btn_connect)
 
-        btn_import_rdt = QPushButton("RDT Dosyasını İncele")
-        btn_import_rdt.setProperty("class", "primary")
+        btn_import_rdt = QPushButton("RDT içe aktar")
+        btn_import_rdt.setToolTip("RDT dosyasını yerel olarak inceler; telsize yazmaz.")
         btn_import_rdt.clicked.connect(self.inspect_codeplug_rdt)
-        port_box.addWidget(btn_import_rdt)
-
-        header_layout.addLayout(port_box)
+        connection_box.addWidget(btn_import_rdt)
+        header_layout.addLayout(connection_box)
         root_layout.addWidget(header)
 
-        # 2. ANA GÖVDE: SIDEBAR + CONTENT
         body = QWidget()
         body_layout = QHBoxLayout(body)
-        body_layout.setContentsMargins(0, 0, 0, 0)
-        body_layout.setSpacing(0)
+        body_layout.setContentsMargins(12, 12, 12, 12)
+        body_layout.setSpacing(12)
 
-        # Sidebar
         sidebar = QWidget()
         sidebar.setObjectName("sidebar")
+        sidebar.setFixedWidth(224)
         sb_layout = QVBoxLayout(sidebar)
-        sb_layout.setContentsMargins(0, 10, 0, 10)
-        sb_layout.setSpacing(2)
+        sb_layout.setContentsMargins(0, 4, 0, 4)
+        sb_layout.setSpacing(3)
 
-        self.btn_nav_dash = QPushButton("📊 Cihaz Paneli")
-        self.btn_nav_chan = QPushButton("📻 Kanallar & VFO")
-        self.btn_nav_zone = QPushButton("🗺️ Bölgeler & Zone")
-        self.btn_nav_cont = QPushButton("👥 DMR Kişiler & TG")
-        self.btn_nav_webcps = QPushButton("🌐 WebCPS & TR Röleleri")
-        self.btn_nav_aprs = QPushButton("📡 APRS & GPS Dolaşım")
-        self.btn_nav_keys = QPushButton("🎛️ Cihaz Ayarları & Tuşlar")
-        self.btn_nav_sim  = QPushButton("📺 Telsiz LCD Simülatörü")
-        self.btn_nav_boot = QPushButton("🎨 Açılış Ekranı (BMP)")
-        self.btn_nav_flash= QPushButton("⚡ Çoklu Flasher")
-        self.btn_nav_docs = QPushButton("📖 Donanım Belgeleri")
-
-        self.nav_buttons = [
-            self.btn_nav_dash, self.btn_nav_chan, self.btn_nav_zone,
-            self.btn_nav_cont, self.btn_nav_webcps, self.btn_nav_aprs,
-            self.btn_nav_keys, self.btn_nav_sim, self.btn_nav_boot,
-            self.btn_nav_flash, self.btn_nav_docs
-        ]
-
-        for i, btn in enumerate(self.nav_buttons):
-            btn.setCheckable(True)
-            btn.clicked.connect(lambda checked, idx=i: self.switch_page(idx))
-            sb_layout.addWidget(btn)
-
+        self.nav_buttons = []
+        nav_groups = (
+            ("ÇALIŞMA ALANI", (("Genel Bakış", 0), ("Kanallar", 1), ("Bölgeler", 2), ("Kişiler", 3))),
+            ("PROGRAMLAMA", (("WebCPS", 4), ("APRS & GPS", 5), ("Telsiz ayarları", 6))),
+            ("ARAÇLAR", (("Simülatör", 7), ("Açılış görseli", 8), ("Firmware ön kontrolü", 9), ("Belgeler", 10))),
+        )
+        for group_title, entries in nav_groups:
+            group_label = QLabel(group_title)
+            group_label.setObjectName("nav_group")
+            sb_layout.addWidget(group_label)
+            for label, page_index in entries:
+                button = QPushButton(label)
+                button.setObjectName("nav_button")
+                button.setCheckable(True)
+                button.setProperty("pageIndex", page_index)
+                button.clicked.connect(
+                    lambda checked=False, idx=page_index: self.switch_page(idx)
+                )
+                self.nav_buttons.append(button)
+                sb_layout.addWidget(button)
         sb_layout.addStretch()
-        
-        # Sürüm ve Telif Bilgisi
-        ver_lbl = QLabel(" AnyTone AT-D878UVII Plus\n Donanım: D878UV2A-BORD\n V4.00 Resmi Uyumlu")
-        ver_lbl.setStyleSheet("color: #64748B; font-size: 11px; padding: 12px;")
-        sb_layout.addWidget(ver_lbl)
-
+        local_label = QLabel("YEREL ÇALIŞMA ALANI\nCihaza otomatik eşitleme yok")
+        local_label.setObjectName("sidebar_footer")
+        local_label.setWordWrap(True)
+        sb_layout.addWidget(local_label)
         body_layout.addWidget(sidebar)
 
-        # Sağ İçerik Alanı (Stacked Widget)
-        self.pages = QStackedWidget()
-        self.pages.setContentsMargins(18, 16, 18, 16)
+        content = QWidget()
+        content.setObjectName("content_surface")
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(20, 16, 20, 18)
+        content_layout.setSpacing(12)
 
+        page_heading = QWidget()
+        page_heading.setObjectName("page_heading")
+        heading_layout = QVBoxLayout(page_heading)
+        heading_layout.setContentsMargins(0, 0, 0, 10)
+        heading_layout.setSpacing(4)
+        self.page_title_label = QLabel()
+        self.page_title_label.setObjectName("page_title")
+        self.page_description_label = QLabel()
+        self.page_description_label.setObjectName("page_description")
+        self.page_description_label.setWordWrap(True)
+        heading_layout.addWidget(self.page_title_label)
+        heading_layout.addWidget(self.page_description_label)
+        content_layout.addWidget(page_heading)
+
+        self.pages = QStackedWidget()
+        self.pages.setObjectName("page_stack")
         self.pages.addWidget(self.create_dashboard_page())    # 0
         self.pages.addWidget(self.create_channels_page())     # 1
         self.pages.addWidget(self.create_zones_page())        # 2
@@ -1274,16 +1502,29 @@ class ATD878Studio(QMainWindow):
         self.pages.addWidget(self.create_flasher_page())      # 9
         self.pages.addWidget(self.create_docs_page())         # 10
 
-        body_layout.addWidget(self.pages)
+        self.page_scroll = QScrollArea()
+        self.page_scroll.setObjectName("page_scroll")
+        self.page_scroll.setWidgetResizable(True)
+        self.page_scroll.setWidget(self.pages)
+        content_layout.addWidget(self.page_scroll, 1)
+        body_layout.addWidget(content, 1)
         root_layout.addWidget(body)
 
-        self.statusBar().showMessage("Studio hazır. Kanal ve kişi tabloları bu bilgisayarda saklanır; telsiz bağlantısı ayrı doğrulanır.")
+        self.statusBar().showMessage(
+            "Yerel çalışma alanı hazır · telsize yazma kapalı · bağlantı ayrıca doğrulanır."
+        )
         self.switch_page(0)
 
     def switch_page(self, index):
+        if not 0 <= index < self.pages.count():
+            return
         self.pages.setCurrentIndex(index)
         for i, btn in enumerate(self.nav_buttons):
             btn.setChecked(i == index)
+        title, description = self.page_metadata[index]
+        self.page_title_label.setText(title)
+        self.page_description_label.setText(description)
+        self.setWindowTitle(f"AT-D878 Studio — {title}")
 
     # -------------------------------------------------------------
     # SAYFA 0: DASHBOARD
@@ -1291,81 +1532,83 @@ class ATD878Studio(QMainWindow):
     def create_dashboard_page(self):
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.setSpacing(14)
-        layout.addWidget(QLabel("Bu panel proje hedef profilini gösterir; canlı telsiz telemetrisi değildir."))
+        layout.setSpacing(16)
 
-        cards_layout = QHBoxLayout()
-        cards = [
-            ("HEDEF PROFİL", "AT-D878UVII Plus", "#38BDF8"),
-            ("KART REVİZYONU", "D878UV2A-BORD", "#818CF8"),
-            ("ANA İŞLEMCİ", "GD32F303VGT6 (120MHz)", "#34D399"),
-            ("ÇAĞRI KODU", "TA5THK", "#FBBF24")
-        ]
-        for title, val, col in cards:
+        intro = QFrame()
+        intro.setObjectName("welcome_card")
+        intro_layout = QVBoxLayout(intro)
+        intro_layout.setContentsMargins(22, 18, 22, 18)
+        intro_layout.setSpacing(6)
+        welcome_title = QLabel("Telsiz çalışma alanınız")
+        welcome_title.setObjectName("welcome_title")
+        welcome_text = QLabel(
+            "Kanalları ve kodplug verilerini bu bilgisayarda hazırlayın. "
+            "Bu uygulama şu anda telsize firmware veya yapılandırma yazmaz."
+        )
+        welcome_text.setObjectName("welcome_text")
+        welcome_text.setWordWrap(True)
+        intro_layout.addWidget(welcome_title)
+        intro_layout.addWidget(welcome_text)
+        layout.addWidget(intro)
+
+        metrics_layout = QHBoxLayout()
+        metrics_layout.setSpacing(12)
+        for key, title in (
+            ("Channels", "Kanallar"),
+            ("Zones", "Bölgeler"),
+            ("Contacts", "Kişiler / TG"),
+        ):
             card = QFrame()
-            card.setStyleSheet("background-color: #111827; border: 1px solid #1F2937; border-radius: 8px; padding: 14px;")
-            c_lay = QVBoxLayout(card)
-            t_lbl = QLabel(title)
-            t_lbl.setStyleSheet("color: #94A3B8; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;")
-            v_lbl = QLabel(val)
-            v_lbl.setStyleSheet(f"color: {col}; font-size: 15px; font-weight: 800; margin-top: 4px;")
-            c_lay.addWidget(t_lbl)
-            c_lay.addWidget(v_lbl)
-            cards_layout.addWidget(card)
-        layout.addLayout(cards_layout)
+            card.setObjectName("metric_card")
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(16, 14, 16, 14)
+            caption = QLabel(title)
+            caption.setObjectName("metric_caption")
+            value = QLabel("—")
+            value.setObjectName("metric_value")
+            self.dashboard_metric_labels[key] = value
+            card_layout.addWidget(caption)
+            card_layout.addWidget(value)
+            metrics_layout.addWidget(card)
+        layout.addLayout(metrics_layout)
 
-        # Bellek Haritası
-        group_mem = QGroupBox("Proje bellek haritası (referans; cihazdan okunmadı)")
-        m_lay = QVBoxLayout(group_mem)
-        mem_items = [
-            ("0x08000000 - 0x08003FFF (16 KB)", "Üretici boot alanı (proje varsayımı)", "#EF4444", "Bu uygulama yazma yapmaz"),
-            ("0x08004000 - 0x080FFFFF (1008 KB)", "Uygulama alanı (adres profili)", "#10B981", "Harita cihazda doğrulanmadı"),
-            ("0x20000000 - 0x20017FFF (96 KB)", "Dahili SRAM (Stack & Heap & DMA Framebuffer)", "#38BDF8", "RAM (Değişkenler & 40KB Ekran Tamponu)"),
-            ("Harici flash", "İkon paketi / kullanıcı verileri", "#FBBF24", "Kapasite cihazda doğrulanmadı")
-        ]
-        for addr, name, col, desc in mem_items:
+        actions = QGroupBox("Continue")
+        actions_layout = QHBoxLayout(actions)
+        actions_layout.setContentsMargins(14, 18, 14, 14)
+        for title, page_index, description in (
+            ("Kanalları düzenle", 1, "Yerel kanal listesini yönet"),
+            ("WebCPS'i aç", 4, "Kodplug verisini içe veya dışa aktar"),
+            ("Firmware dosyasını incele", 9, "Cihaza yazmadan ön kontrol et"),
+        ):
+            action = QPushButton(f"{title}\n{description}")
+            action.setObjectName("dashboard_action")
+            action.setMinimumHeight(64)
+            action.clicked.connect(
+                lambda checked=False, idx=page_index: self.switch_page(idx)
+            )
+            actions_layout.addWidget(action)
+        layout.addWidget(actions)
+
+        limits = QGroupBox("What this workspace does — and does not do")
+        limits_layout = QVBoxLayout(limits)
+        limits_layout.setContentsMargins(16, 16, 16, 14)
+        limit_notes = (
+            ("Local data", "Tables are saved on this computer; they are not live radio data."),
+            ("Simulator", "The display is a UI mockup. CPU analysis is limited and is not full hardware emulation."),
+            ("Device safety", "A successful serial handshake does not verify firmware compatibility. Device writing is disabled."),
+        )
+        for heading, detail in limit_notes:
             row = QHBoxLayout()
-            a_lbl = QLabel(f"<code>{addr}</code>")
-            a_lbl.setStyleSheet(f"color: {col}; font-weight: 700; font-size: 12px; min-width: 250px;")
-            n_lbl = QLabel(f"<b>{name}</b>")
-            d_lbl = QLabel(desc)
-            d_lbl.setStyleSheet("color: #94A3B8; font-size: 12px;")
-            row.addWidget(a_lbl)
-            row.addWidget(n_lbl)
-            row.addStretch()
-            row.addWidget(d_lbl)
-            m_lay.addLayout(row)
-        layout.addWidget(group_mem)
-
-        # Donanım Katmanları
-        group_specs = QGroupBox("Proje donanım notları (telsizden okunmadı)")
-        specs_layout = QVBoxLayout(group_specs)
-        specs = [
-            "• <b>RF profili:</b> Auctus 1846N (proje notlarında belirtilen) [PB1, PB2]",
-            "• <b>DMR baseband:</b> Sicomm/CML SCT3258TD (proje notlarında belirtilen) [PE0–PE7]",
-            "• <b>Ekran profili:</b> 1.77 inç TFT, 160×128 (proje notlarında belirtilen)",
-            "• <b>Alt kart:</b> LinkBoard BHT V2.00 (proje notlarında belirtilen)",
-            "• <b>Ses profili:</b> TLV320AIC3204 (proje notlarında belirtilen)",
-            "• <b>FM Yayın Alıcısı:</b> RDA Micro RDA5802N (65–108 MHz)",
-            "• <b>WebCPS Desteği:</b> TA1UAT / TA5THK 239 Kanal, 8 Zone, 108 TG resmi kodplug entegrasyonu hazır"
-        ]
-        for s in specs:
-            lbl = QLabel(s)
-            lbl.setStyleSheet("font-size: 12px; padding: 2px 0;")
-            specs_layout.addWidget(lbl)
-        layout.addWidget(group_specs)
-
-        # Hızlı Kodplug Eylemleri
-        quick_bar = QHBoxLayout()
-        btn_quick_tr = QPushButton("🇹🇷 Türkiye Röle Kodplug'unu Yükle (239 Kanal, 8 Zone, 108 TG)")
-        btn_quick_tr.setStyleSheet("background-color: #065F46; color: #ECFDF5; font-weight: 700; padding: 10px; border-radius: 6px;")
-        btn_quick_tr.clicked.connect(self.load_turkey_codeplug)
-        btn_quick_webcps = QPushButton("🌐 WebCPS & Kodplug Sayfasını Aç")
-        btn_quick_webcps.clicked.connect(lambda: self.switch_page(4))
-        quick_bar.addWidget(btn_quick_tr)
-        quick_bar.addWidget(btn_quick_webcps)
-        layout.addLayout(quick_bar)
-
+            label = QLabel(heading)
+            label.setObjectName("limit_heading")
+            label.setMinimumWidth(118)
+            description = QLabel(detail)
+            description.setObjectName("limit_text")
+            description.setWordWrap(True)
+            row.addWidget(label)
+            row.addWidget(description, 1)
+            limits_layout.addLayout(row)
+        layout.addWidget(limits)
         layout.addStretch()
         return page
 
@@ -2340,6 +2583,13 @@ class ATD878Studio(QMainWindow):
         r_lay.setContentsMargins(8, 8, 8, 8)
 
         r_lay.addWidget(QLabel("<b>AT-D878 tarzı yerel ön panel maketi:</b>"), alignment=Qt.AlignCenter)
+        self.sim_preview_label = QLabel(
+            "Firmware ekran önizlemesi yok. CPU analizi LCD piksel çıktısı üretmez."
+        )
+        self.sim_preview_label.setAlignment(Qt.AlignCenter)
+        self.sim_preview_label.setWordWrap(True)
+        self.sim_preview_label.setStyleSheet("color: #FBBF24; font-size: 10px;")
+        r_lay.addWidget(self.sim_preview_label)
         self.lcd_screen = RadioLCDWidget(scale=1.5)
         self.handset = AnyToneHandsetWidget(self.lcd_screen)
         r_lay.addWidget(self.handset, alignment=Qt.AlignCenter)
@@ -2381,8 +2631,28 @@ class ATD878Studio(QMainWindow):
 
         self.sim_report_text.clear()
         self.sim_report_text.append(f"[*] Firmware analiz ediliyor: {os.path.basename(self.sim_fw_path)}")
+        self._clear_firmware_preview()
+        self.sim_preview_label.setText(
+            "Firmware analiz ediliyor. Bu araç firmware LCD piksel çıktısını emüle etmez."
+        )
         self.btn_run_emulation.setEnabled(False)
-        self.analysis_thread = FirmwareAnalysisThread(self.sim_fw_path, max_cycles=5000)
+        battery_text = getattr(self.lcd_screen, "battery_volts", "7.6V")
+        try:
+            battery_mv = int(float(battery_text.replace("V", "")) * 1000)
+        except (TypeError, ValueError):
+            battery_mv = 7400
+        hardware_inputs = {
+            "ptt_pressed": bool(getattr(self.lcd_screen, "is_tx", False)),
+            "battery_mv": battery_mv,
+            "rf_rssi_dbm": {-1: -110, 0: -105, 1: -95, 2: -85, 3: -75, 4: -55}.get(
+                getattr(self.lcd_screen, "rssi_level", 2), -90
+            ),
+        }
+        self.analysis_thread = FirmwareAnalysisThread(
+            self.sim_fw_path,
+            max_cycles=50000,
+            hardware_inputs=hardware_inputs,
+        )
         self.analysis_thread.result_signal.connect(self.on_firmware_analysis_finished)
         self.analysis_thread.start()
 
@@ -2394,12 +2664,17 @@ class ATD878Studio(QMainWindow):
         self.sim_report_text.append(f"-> Initial SP: 0x{rep.initial_sp:08X} | Reset Handler: 0x{rep.reset_handler:08X}")
         self.sim_report_text.append(f"-> Vektör tablosu: {rep.vector_check_msg}")
 
-        # Firmware türü tespiti (dosya adından ve imaj içeriğinden)
+        # A filename/string marker is only a candidate, not an authenticity check.
         fw_identity = self._identify_firmware(rep)
         self.sim_report_text.append(f"-> Firmware Kimliği: {fw_identity['type']} ({fw_identity['detail']})")
 
-        # LCD simülatörünü firmware kimliğine göre güncelle
-        self._apply_firmware_to_lcd(fw_identity, rep)
+        if rep.vectors_valid:
+            self._apply_firmware_to_lcd(fw_identity, rep)
+        else:
+            self._clear_firmware_preview()
+            self.sim_preview_label.setText(
+                "Önizleme gösterilmedi: firmware vektör kontrolleri başarısız."
+            )
 
         if rep.vectors_valid:
             self.sim_report_text.append(f"-> Kısmi CPU emülasyonu: {rep.instructions_executed} komut; durum: {rep.emulation_status}.")
@@ -2408,11 +2683,21 @@ class ATD878Studio(QMainWindow):
             if rep.registers:
                 reg_str = " | ".join(f"{key}={value}" for key, value in rep.registers.items())
                 self.sim_report_text.append(f"-> CPU kayıtçıları: {reg_str}")
+            if getattr(rep, "adc_inputs", None):
+                adc = rep.adc_inputs
+                self.sim_report_text.append(
+                    f"-> Donanım girdileri: PTT={getattr(self.lcd_screen, 'is_tx', False)}, "
+                    f"Pil={adc.get('battery_mv', 0)} mV, RF RSSI={adc.get('rf_rssi_dbm', 0)} dBm"
+                )
+            if getattr(rep, "hardware_events", None):
+                self.sim_report_text.append("-> Modellenen MMIO/GPIO olayları:")
+                for event in rep.hardware_events[:20]:
+                    self.sim_report_text.append(f"   • {event}")
             self.sim_report_text.append(f"-> Metin taraması model eşleşmesi: {rep.detected_model}")
-            if fw_identity['type'] == "open":
+            if fw_identity['type'] == "open-candidate":
                 self.sim_report_text.append(f"-> VFO-A: {rep.vfo_a_freq} | VFO-B: {rep.vfo_b_freq}")
                 self.sim_report_text.append(f"-> Metin taraması çağrı kodu: {rep.detected_callsign}")
-            self.sim_report_text.append("-> Not: Bu sonuç güvenlik sertifikası değildir; MMIO/periferik ve gerçek LCD davranışı modellenmiyor.")
+            self.sim_report_text.append("-> Not: GPIO/ADC/MMIO girdileri temel seviyede modellenir; gerçek RF, ST7735 LCD ve donanım zamanlaması cihazda doğrulanmalıdır.")
             self.statusBar().showMessage("Firmware vektör kontrolleri tamamlandı; emülasyon yalnızca kısmi CPU sandbox'ıdır.", 8000)
             QMessageBox.information(
                 self, "Temel Firmware Kontrolleri Tamamlandı",
@@ -2430,18 +2715,13 @@ class ATD878Studio(QMainWindow):
             QMessageBox.warning(self, "Firmware Ön Kontrolü Başarısız", rep.vector_check_msg)
 
     def _identify_firmware(self, rep):
-        """Yüklenen imajın AÇIK KAYNAK mı, RESMİ stok mu olduğunu tespit et.
-
-        Yalnızca dosya ADINA bakılır (tam yola değil — proje klasörü adı
-        yanlış pozitif verebilir). Sonra imaj içi imza taraması yapılır.
-        """
+        """Return an open-firmware candidate only; stock authenticity is not verified."""
         filename = os.path.basename(rep.filepath or "").upper()
         is_open = ("_OPEN" in filename or filename.startswith("OPEN")
                    or "OPENFW" in filename or "OPEN_FW" in filename)
 
-        detail_parts = []
+        detail = "dosya adında OPEN işareti"
         if not is_open:
-            # İmaj içi imza taraması
             try:
                 with open(rep.filepath, "rb") as fh:
                     blob = fh.read()
@@ -2450,35 +2730,33 @@ class ATD878Studio(QMainWindow):
                 for sig in open_signatures:
                     if sig in blob:
                         is_open = True
-                        detail_parts.append(f"imaj ici imza: {sig.decode('latin1')}")
+                        detail = f"imaj içinde metin işareti: {sig.decode('latin1')}"
                         break
             except (OSError, AttributeError):
                 pass
 
         if is_open:
-            detail = "; ".join(detail_parts) if detail_parts else "dosya adi: OPEN isareti"
-            return {"type": "open", "detail": detail}
-        else:
-            has_model = rep.detected_model not in ("Bulunamadı", "")
-            return {"type": "stock", "detail": "resmi V4.00 stok imaji" if has_model else "imza bulunamadi; stok varsayildi"}
+            return {"type": "open-candidate", "detail": detail}
+        return {
+            "type": "unknown",
+            "detail": "açık firmware işareti bulunamadı; stok/orijinallik doğrulanmadı",
+        }
 
     def _apply_firmware_to_lcd(self, fw_identity, rep):
         """Firmware kimliğini ve emülatör bulgularını LCD simülatörüne uygula.
 
-        - Açık kaynak firmware: farklı zona adı + farklı VFO varsayılanları
-        - Stok firmware: standart AnyTone görünümü
+        - Açık firmware adayı: örnek OPEN profil maketi
+        - Tanımlanamayan firmware: genel ön panel maketi
         - Emülatörde yakalanan VFO frekansları/çağrı kodu varsa LCD'ye aktar
         """
         lcd = self.lcd_screen
-        if fw_identity["type"] == "open":
-            # Açık kaynak firmware kimliği
+        if fw_identity["type"] == "open-candidate":
             lcd.firmware_type = "open"
             lcd.vfo_a_name = "VFO-A OPEN FW"
             lcd.vfo_b_name = "VFO-B OPEN FW"
             lcd.vfo_b_tg = "TG 286 (OPEN)"
             lcd.gps_active = False
             lcd.bt_active = False
-            # Açık FW başlangıç frekansları (emülatör bulgusu varsa onları kullan)
             if rep.vfo_a_freq not in ("Bulunamadı", ""):
                 lcd.vfo_a_freq = self._format_vfo_freq(rep.vfo_a_freq)
             if rep.vfo_b_freq not in ("Bulunamadı", ""):
@@ -2486,18 +2764,45 @@ class ATD878Studio(QMainWindow):
             if rep.detected_callsign not in ("Bulunamadı", ""):
                 call = rep.detected_callsign.strip()
                 lcd.vfo_a_name = f"{call}"
-            self.sim_report_text.append("[*] LCD simülatörü: AÇIK KAYNAK firmware profili yüklendi.")
+            self.sim_report_text.append("[*] LCD simülatörü: OPEN adayı için örnek profil gösteriliyor.")
+            preview_name = "Açık firmware adayı"
         else:
-            # Stok firmware kimliği
-            lcd.firmware_type = "stock"
-            lcd.vfo_a_name = "VFO-A 2M"
-            lcd.vfo_b_name = "TG TURKIYE"
-            lcd.vfo_b_tg = "TG 286"
-            lcd.gps_active = True
-            lcd.bt_active = True
+            lcd.firmware_type = "unknown"
+            lcd.vfo_a_name = "GENEL MAKET"
+            lcd.vfo_b_name = "PROFIL YOK"
+            lcd.vfo_b_tg = ""
+            lcd.gps_active = False
+            lcd.bt_active = False
             lcd.vfo_a_freq = "145.500.00"
             lcd.vfo_b_freq = "433.500.00"
-            self.sim_report_text.append("[*] LCD simülatörü: RESMİ (stok) firmware profili yüklendi.")
+            self.sim_report_text.append("[*] LCD simülatörü: kimlik doğrulanmadı; genel maket gösteriliyor.")
+            preview_name = "Genel ön panel"
+
+        lcd.firmware_preview_active = True
+        lcd.menu_active = True
+        lcd.current_menu_id = "main"
+        lcd.menu_selected = 0
+        lcd.menu_scroll = 0
+        self.sim_preview_label.setText(
+            f"{preview_name} arayüz önizlemesi — yerel maket; firmware'in gerçek LCD çıktısı değildir."
+        )
+        lcd.update()
+
+    def _clear_firmware_preview(self):
+        lcd = self.lcd_screen
+        lcd.firmware_preview_active = False
+        lcd.firmware_type = "none"
+        lcd.vfo_a_freq = "145.500.00"
+        lcd.vfo_a_name = "VFO-A 2M"
+        lcd.vfo_b_freq = "433.500.00"
+        lcd.vfo_b_name = "TG TURKIYE"
+        lcd.vfo_b_tg = "TG 286"
+        lcd.gps_active = True
+        lcd.bt_active = True
+        lcd.menu_active = False
+        lcd.current_menu_id = "main"
+        lcd.menu_selected = 0
+        lcd.menu_scroll = 0
         lcd.update()
 
     @staticmethod
@@ -2588,13 +2893,13 @@ class ATD878Studio(QMainWindow):
         page = QWidget()
         layout = QVBoxLayout(page)
 
-        group_mode = QGroupBox("1. Güncelleme Modu (İşlemci / Kart Seçimi)")
+        group_mode = QGroupBox("1. Paket türü")
         m_lay = QHBoxLayout(group_mode)
-        self.rb_mcu = QRadioButton("Ana MCU Firmware (GD32)")
+        self.rb_mcu = QRadioButton("MCU firmware")
         self.rb_mcu.setChecked(True)
-        self.rb_icon = QRadioButton("İkon / Font Flash (3.7 MB)")
-        self.rb_sct = QRadioButton("DMR Baseband (SCT3258)")
-        self.rb_link = QRadioButton("BT & APRS Kartı (LinkBoard)")
+        self.rb_icon = QRadioButton("İkon / font paketi")
+        self.rb_sct = QRadioButton("DMR baseband paketi")
+        self.rb_link = QRadioButton("Bluetooth / APRS kart paketi")
         m_lay.addWidget(self.rb_mcu)
         m_lay.addWidget(self.rb_icon)
         m_lay.addWidget(self.rb_sct)
@@ -2610,33 +2915,36 @@ class ATD878Studio(QMainWindow):
         self.rb_link.toggled.connect(self.update_boot_instruction)
         layout.addWidget(self.info_box)
 
-        group_pkg = QGroupBox("2. Firmware Paket Dosyası (.CDD / .bin)")
+        group_pkg = QGroupBox("2. Yerel firmware dosyası (.CDD / .bin) — yalnızca inceleme")
         p_lay = QVBoxLayout(group_pkg)
 
         file_h = QHBoxLayout()
         self.fw_file_label = QLabel()
+        self.fw_file_label.setWordWrap(True)
         default_fw = os.path.join(self.project_root, "output_firmware", "D878UVII_V4.00_OPEN_ALPHA.CDD")
         self.fw_file_path = default_fw if os.path.exists(default_fw) else ""
         self.fw_file_label.setText(self.fw_file_path if self.fw_file_path else "Dosya seçilmedi")
         self.fw_file_label.setStyleSheet("color: #38BDF8; font-weight: 600;")
-        file_h.addWidget(self.fw_file_label)
+        p_lay.addWidget(self.fw_file_label)
 
         btn_sel_custom = QPushButton("Açık Kaynak Paketi (.CDD)")
         btn_sel_custom.clicked.connect(self.select_fw_file)
-        file_h.addWidget(btn_sel_custom)
 
         btn_sel_stock = QPushButton("Resmi V4.00 Stok (.CDD)")
         btn_sel_stock.clicked.connect(self.select_stock_fw)
-        file_h.addWidget(btn_sel_stock)
 
         btn_sel_icon = QPushButton("Resmi İkon Paketi (3.7MB)")
         btn_sel_icon.clicked.connect(self.select_icon_pkg)
-        file_h.addWidget(btn_sel_icon)
 
         btn_sel_link = QPushButton("LinkBoard BHT (.CDD)")
         btn_sel_link.clicked.connect(self.select_linkboard_pkg)
-        file_h.addWidget(btn_sel_link)
+        file_h.addWidget(btn_sel_custom)
+        file_h.addWidget(btn_sel_stock)
         p_lay.addLayout(file_h)
+        package_row = QHBoxLayout()
+        package_row.addWidget(btn_sel_icon)
+        package_row.addWidget(btn_sel_link)
+        p_lay.addLayout(package_row)
         layout.addWidget(group_pkg)
 
         act_bar = QHBoxLayout()
@@ -2647,12 +2955,12 @@ class ATD878Studio(QMainWindow):
         act_bar.addWidget(self.chk_dry_run)
         act_bar.addStretch()
 
-        self.btn_ping_flasher = QPushButton("🔍 Bağlantı & Model Testi (Ping)")
+        self.btn_ping_flasher = QPushButton("Port model testi")
         self.btn_ping_flasher.clicked.connect(self.test_device_handshake)
         act_bar.addWidget(self.btn_ping_flasher)
 
-        self.btn_flash = QPushButton("Yüklemeyi Başlat (Start Flash)")
-        self.btn_flash.setProperty("class", "success")
+        self.btn_flash = QPushButton("Dosya ön kontrolünü çalıştır")
+        self.btn_flash.setProperty("class", "primary")
         self.btn_flash.setMinimumHeight(36)
         self.btn_flash.clicked.connect(self.start_flash)
         act_bar.addWidget(self.btn_flash)
@@ -2661,7 +2969,7 @@ class ATD878Studio(QMainWindow):
         self.progress_bar = QProgressBar()
         layout.addWidget(self.progress_bar)
 
-        layout.addWidget(QLabel("<b>Canlı İletişim Konsolu:</b>"))
+        layout.addWidget(QLabel("<b>Ön kontrol günlüğü (canlı cihaz iletişimi değildir):</b>"))
         self.log_text = QTextEdit()
         self.log_text.setReadOnly(True)
         self.log_text.setMaximumHeight(130)
@@ -2678,11 +2986,11 @@ class ATD878Studio(QMainWindow):
         layout.addWidget(QLabel("<b>Proje Teknik Raporları ve Dokümantasyon:</b>"))
 
         docs_list = [
-            ("HARDWARE_ANALYSIS.md", "Donanım analiz raporu, GD32F303, AT1846S, SCT3258 detayları"),
-            ("FEASIBILITY_REPORT.md", "Teknik fizibilite ve risk matrisi analizi"),
-            ("PINMAP_D878UV2A.md", "Orijinal firmware'den deşifre edilen kesin GPIO pinout tablosu"),
-            ("ANYTONE_BOOT_MODES.md", "4 farklı önyükleme (boot) modu ve tuş kombinasyonları kılavuzu"),
-            ("RECOVERY_GUIDE.md", "Güvenli kurtarma ve fabrika firmware'ine geri dönüş rehberi")
+            ("HARDWARE_ANALYSIS.md", "Donanım referansları ve proje varsayımları; telsizde doğrulanmadı"),
+            ("FEASIBILITY_REPORT.md", "Teknik fizibilite ve risk notları; çalışma garantisi değildir"),
+            ("PINMAP_D878UV2A.md", "Proje kaynaklarından çıkarılmış, cihazda doğrulanmamış GPIO referansı"),
+            ("ANYTONE_BOOT_MODES.md", "Proje notları; boot modu ve tuş kombinasyonları donanımda doğrulanmadı"),
+            ("RECOVERY_GUIDE.md", "Kurtarma notları; üretici yöntemi olmadan firmware yüklemeyin")
         ]
 
         for fname, desc in docs_list:
@@ -2704,16 +3012,17 @@ class ATD878Studio(QMainWindow):
     # METODLAR VE MANTIK
     # -------------------------------------------------------------
     def update_boot_instruction(self):
-        if self.rb_mcu.isChecked():
-            instruction = "<b>Tuş Kombinasyonu:</b> Telsiz kapalıyken <b>PTT + Üst Alarm Tuşuna (PF3)</b> basılı tutarak açın. (Kırmızı LED yanıp söner, ekran kararır)."
-        elif self.rb_icon.isChecked():
-            instruction = "<b>Tuş Kombinasyonu:</b> Telsiz kapalıyken <b>PTT + Alt Yan Tuşa (PF2)</b> basılı tutarak açın. (Ekranda 'UPDATE MODE' yazar)."
-        elif self.rb_sct.isChecked():
-            instruction = "<b>Tuş Kombinasyonu:</b> Telsiz kapalıyken <b># Tuşu + Üst Tuşa (PF3)</b> basılı tutarak açın. (Ekranda 'WARNING This is Boot Mode for Sct!!!' yazar)."
-        else:
-            instruction = "<b>Tuş Kombinasyonu:</b> Telsiz kapalıyken <b>Üst Tuş (PF3) + Alt Yan Tuşa (PF2)</b> basılı tutarak açın. (Ekranda 'UPDATE MODE FOR LinkBoard' yazar)."
+        target_names = (
+            (self.rb_mcu, "MCU firmware"),
+            (self.rb_icon, "ikon / font"),
+            (self.rb_sct, "DMR baseband"),
+            (self.rb_link, "Bluetooth / APRS kartı"),
+        )
+        selected_target = next(name for radio, name in target_names if radio.isChecked())
         self.info_box.setText(
-            instruction + "<br><b>Bu sürüm:</b> Yalnızca paket ön kontrolü yapar; hedefe özgü yazma protokolü henüz doğrulanmadı ve cihaza veri gönderilmez."
+            f"<b>Seçili paket:</b> {selected_target}<br>"
+            "<b>Güvenlik:</b> Bu ekrandaki işlem yalnızca yerel dosya ön kontrolüdür. "
+            "Cihazı boot moduna almayın; yazma protokolü ve hedef uyumluluğu doğrulanmadı."
         )
 
     def on_screen_selected(self, bmp_name):
@@ -2833,7 +3142,7 @@ class ATD878Studio(QMainWindow):
             QMessageBox.warning(self, "İşlem Sürüyor", "Ön kontrol bitmeden bağlantı testi başlatılamaz.")
             return
 
-        self.conn_indicator.setText("● TEST EDİLİYOR...")
+        self.conn_indicator.setText("El sıkışma testi sürüyor…")
         self.conn_indicator.setStyleSheet("color: #FBBF24; font-weight: 700; font-size: 11px;")
         self.statusBar().showMessage(f"AnyTone telsiz ile {port} üzerinden el sıkışılıyor...")
         self.settings.setValue("serial/last_port", port)
@@ -2847,7 +3156,7 @@ class ATD878Studio(QMainWindow):
         self.btn_connect.setEnabled(True)
         self.btn_ping_flasher.setEnabled(True)
         if ok:
-            self.conn_indicator.setText(f"● BAĞLANDI ({model})")
+            self.conn_indicator.setText(f"Test başarılı · {model} · port kapalı")
             self.conn_indicator.setStyleSheet("color: #10B981; font-weight: 700; font-size: 11px;")
             self.statusBar().showMessage(f"[✓] {message}", 8000)
             self.log(f"[✓] {message}")
@@ -2857,7 +3166,7 @@ class ATD878Studio(QMainWindow):
                 "Bu bağlantı testi kod fişi veya firmware yazmaz."
             )
         else:
-            self.conn_indicator.setText("● BAĞLANTI YOK")
+            self.conn_indicator.setText("Test başarısız · telsiz bağlı değil")
             self.conn_indicator.setStyleSheet("color: #EF4444; font-weight: 700; font-size: 11px;")
             self.statusBar().showMessage(f"[!] {message}", 8000)
             self.log(f"[!] {message}")

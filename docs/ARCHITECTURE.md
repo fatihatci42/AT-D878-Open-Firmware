@@ -106,24 +106,19 @@ Her dijital protokol bağımsız modül olarak tasarlanır:
 UI rendering, menü sistemi, yapılandırma yönetimi ve CPS haberleşme
 protokolünü içerir.
 
-## Bellek Haritası (Planlanan)
+## Bellek Haritası (Proje Linker Profili; Donanımda Doğrulanmadı)
 
 ```
-GD32F303VGT6 Flash (1 MB = 0x00000000 - 0x000FFFFF)
+GD32F303VGT6 Flash (1 MB = 0x08000000 - 0x080FFFFF)
 ┌──────────────────────────────────────┐ 0x08000000
-│  Bootloader (mevcut/korunacak)       │ ~16 KB
+│  Bootloader bölgesi (varsayım)       │ 16 KB
 ├──────────────────────────────────────┤ 0x08004000
-│  Firmware Application                │ ~896 KB
+│  Firmware Application                │ 944 KiB
 │  ├── .text (kod)                     │
 │  ├── .rodata (sabitler, font, dil)   │
 │  └── .data (başlangıç değerleri)     │
-├──────────────────────────────────────┤ 0x080E0000
-│  Configuration Storage               │ ~64 KB
-│  ├── Kullanıcı ayarları              │
-│  ├── Kalibrasyon verisi              │
-│  └── Yedek yapılandırma              │
 ├──────────────────────────────────────┤ 0x080F0000
-│  Recovery / Flag Area                │ ~64 KB
+│  Configuration region (linker only)  │ 64 KiB
 └──────────────────────────────────────┘ 0x08100000
 
 GD32F303VGT6 SRAM (96 KB = 0x20000000 - 0x20017FFF)
@@ -160,6 +155,10 @@ Harici NAND Flash (256 MB - AT-D878UVII Plus)
 │  Boş alan                            │
 └──────────────────────────────────────┘
 ```
+
+Bu aralıklar yalnızca `firmware/core/gd32f303vgt6.ld` proje linker profilini
+yansıtır. Stok firmware analizindeki bellek bölgeleri farklı görünebilir; bu
+harita cihazda ve kurtarma senaryosunda doğrulanmadan firmware yüklemeyin.
 
 ## RTOS Seçimi
 

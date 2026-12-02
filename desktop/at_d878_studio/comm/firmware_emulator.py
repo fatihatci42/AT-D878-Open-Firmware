@@ -13,7 +13,8 @@ from unicorn import arm_const
 FLASH_BASE = 0x08000000
 FLASH_APP_BASE = 0x08004000
 FLASH_SIZE = 1024 * 1024  # 1 MB Flash
-FLASH_APP_SIZE = FLASH_SIZE - (FLASH_APP_BASE - FLASH_BASE)
+FLASH_APP_END = 0x080F0000  # End of the application region in the project linker script
+FLASH_APP_SIZE = FLASH_APP_END - FLASH_APP_BASE
 RAM_BASE = 0x20000000
 RAM_SIZE = 96 * 1024      # 96 KB SRAM
 
@@ -37,14 +38,29 @@ class FirmwareReport:
         self.strings_found = []
         self.pc_trace = []
         self.registers = {}
+        self.hardware_events = []
+        self.hardware_model = "Temel MMIO modeli"
+        self.gpio_writes = []
+        self.adc_inputs = {}
+        self.rf_model = {"tx_enabled": False, "frequency_hz": 0, "rssi_dbm": -120}
 
 class FirmwareEmulator:
     def __init__(self):
         self.report = FirmwareReport()
 
-    def analyze_and_emulate(self, filepath, max_cycles=5000):
+    def analyze_and_emulate(self, filepath, max_cycles=5000, hardware_inputs=None):
         self.report = FirmwareReport()
         self.report.filepath = filepath
+        hardware_inputs = hardware_inputs or {}
+        ptt_pressed = bool(hardware_inputs.get("ptt_pressed", False))
+        battery_mv = int(hardware_inputs.get("battery_mv", 7400))
+        rf_rssi_dbm = int(hardware_inputs.get("rf_rssi_dbm", -90))
+        self.report.adc_inputs = {"battery_mv": battery_mv, "rf_rssi_dbm": rf_rssi_dbm}
+        self.report.hardware_events.extend([
+            f"PTT girişleri: {'basili (LOW)' if ptt_pressed else 'serbest (HIGH)'}",
+            f"ADC pil girdisi: {battery_mv} mV",
+            f"ADC/RSSI RF girdisi: {rf_rssi_dbm} dBm",
+        ])
 
         if not os.path.isfile(filepath):
             self.report.vector_check_msg = "Dosya bulunamadı."
@@ -124,6 +140,55 @@ class FirmwareEmulator:
                 mu.mem_map(0x40000000, 256 * 1024)
                 # Cortex-M4 Dahili Periferikleri (SCB, SysTick 0xE000E000)
                 mu.mem_map(0xE0000000, 64 * 1024)
+
+                # Simüle edilen donanım girişleri
+                gpioa_idr = 0x40010808
+                mu.mem_write(gpioa_idr, struct.pack("<I", 0 if ptt_pressed else 1))
+                adc_dr = 0x4001244C
+                battery_code = max(0, min(4095, int((battery_mv - 6000) * 4095 / 2400)))
+                rf_code = max(0, min(4095, int((rf_rssi_dbm + 120) * 4095 / 70)))
+                mu.mem_write(adc_dr, struct.pack("<I", (battery_code & 0xFFF) | ((rf_code & 0xFFF) << 16)))
+
+                def peripheral_read_hook(uc, access, address, size, value, user_data):
+                    if len(self.report.hardware_events) >= 64:
+                        return
+                    if address == gpioa_idr:
+                        state = "LOW (basılı)" if ptt_pressed else "HIGH (serbest)"
+                        self.report.hardware_events.append(f"GPIOA IDR read (PTT={state})")
+                    elif address == adc_dr:
+                        self.report.hardware_events.append("ADC DR read (simulated battery/RSSI input)")
+
+                def peripheral_write_hook(uc, access, address, size, value, user_data):
+                    gpio_bases = {
+                        0x40010800: "A",
+                        0x40010C00: "B",
+                        0x40011000: "C",
+                        0x40011400: "D",
+                        0x40011800: "E",
+                    }
+                    for gpio_base, port_name in gpio_bases.items():
+                        if gpio_base <= address < gpio_base + 0x400:
+                            offset = address - gpio_base
+                            register_names = {0x0C: "ODR", 0x10: "BSRR", 0x14: "BRR"}
+                            register_name = register_names.get(offset)
+                            if register_name:
+                                write = {
+                                    "port": port_name,
+                                    "register": register_name,
+                                    "address": address,
+                                    "size": size,
+                                    "value": value & ((1 << (8 * size)) - 1),
+                                }
+                                if len(self.report.gpio_writes) < 64:
+                                    self.report.gpio_writes.append(write)
+                                if len(self.report.hardware_events) < 64:
+                                    self.report.hardware_events.append(
+                                        f"GPIO{port_name} {register_name}=0x{value:08X}"
+                                    )
+                                break
+
+                mu.hook_add(unicorn.UC_HOOK_MEM_READ, peripheral_read_hook)
+                mu.hook_add(unicorn.UC_HOOK_MEM_WRITE, peripheral_write_hook)
 
                 # Firmware ikilisini 0x08004000 adresine yaz
                 mu.mem_write(FLASH_APP_BASE, data)

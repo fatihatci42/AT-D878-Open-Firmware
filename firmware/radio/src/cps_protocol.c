@@ -51,8 +51,8 @@ void cps_protocol_process(void)
         if (n == 7 && memcmp(peek, "PROGRAM", 7) == 0) {
             hal_uart_receive(HAL_UART_0, peek, sizeof(peek), 0);
             static const uint8_t resp_qx[] = {'Q', 'X', CPS_CMD_ACK};
-            hal_uart_transmit(HAL_UART_0, resp_qx, sizeof(resp_qx));
-            s_connected = true;
+            s_connected = hal_uart_transmit(HAL_UART_0, resp_qx, sizeof(resp_qx)) ==
+                          (int)sizeof(resp_qx);
             return;
         }
     }
@@ -69,8 +69,8 @@ void cps_protocol_process(void)
             'I', 'D', '8', '7', '8', 'U', 'V', '2', 0x00,
             'V', '1', '0', '1', 0x00, 0x00, CPS_CMD_ACK
         };
-        hal_uart_transmit(HAL_UART_0, id_payload, sizeof(id_payload));
-        s_connected = true;
+        s_connected = hal_uart_transmit(HAL_UART_0, id_payload, sizeof(id_payload)) ==
+                      (int)sizeof(id_payload);
         break;
     }
 
@@ -104,9 +104,13 @@ void cps_protocol_process(void)
         /* Uzaktan tuş basımı enjeksiyonu [key_code, event_type] */
         uint8_t key_data[2];
         if (hal_uart_receive(HAL_UART_0, key_data, 2, 20) == 2) {
-            keyboard_inject_event((key_code_t)key_data[0], (key_event_type_t)key_data[1]);
-            uint8_t ack = CPS_CMD_ACK;
-            hal_uart_transmit(HAL_UART_0, &ack, 1);
+            bool accepted = keyboard_inject_event((key_code_t)key_data[0],
+                                                  (key_event_type_t)key_data[1]);
+            uint8_t response = accepted ? CPS_CMD_ACK : CPS_CMD_NACK;
+            hal_uart_transmit(HAL_UART_0, &response, 1);
+        } else {
+            uint8_t response = CPS_CMD_NACK;
+            hal_uart_transmit(HAL_UART_0, &response, 1);
         }
         break;
     }
@@ -136,6 +140,9 @@ void cps_protocol_process(void)
 
             hal_uart_transmit(HAL_UART_0, s_rx_buffer, len);
             hal_uart_transmit(HAL_UART_0, &checksum, 1);
+        } else {
+            uint8_t nack = CPS_CMD_NACK;
+            hal_uart_transmit(HAL_UART_0, &nack, 1);
         }
         break;
     }
@@ -173,11 +180,18 @@ void cps_protocol_process(void)
                             spi_flash_write(addr, s_rx_buffer, len) == (int)len;
             uint8_t response = write_ok ? CPS_CMD_ACK : CPS_CMD_NACK;
             hal_uart_transmit(HAL_UART_0, &response, 1);
+        } else {
+            uint8_t nack = CPS_CMD_NACK;
+            hal_uart_transmit(HAL_UART_0, &nack, 1);
         }
         break;
     }
 
     default:
+        {
+            uint8_t nack = CPS_CMD_NACK;
+            hal_uart_transmit(HAL_UART_0, &nack, 1);
+        }
         break;
     }
 }

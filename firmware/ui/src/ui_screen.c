@@ -57,7 +57,7 @@ void ui_handle_key(const key_event_t *event)
         case KEY_P2: {
             scanner_status_t sc;
             scanner_get_status(&sc);
-            if (sc.state == SCAN_STATE_SCANNING) {
+            if (sc.state != SCAN_STATE_IDLE) {
                 scanner_stop();
             } else {
                 scanner_start_channel_scan(SCAN_RESUME_CARRIER);
@@ -144,6 +144,9 @@ void ui_render(const radio_core_status_t *radio)
     /* RSSI / Anten */
     ui_draw_smeter(radio->rssi_dbm, 2, 3);
 
+    /* APRS durum etiketi */
+    display_draw_string(24, 3, "APRS", COLOR_CYAN, COLOR_NAVY, 1);
+
     /* Güç: T (Turbo 7W) */
     display_draw_string(22, 3, "T", COLOR_YELLOW, COLOR_NAVY, 1);
 
@@ -188,7 +191,7 @@ void ui_render(const radio_core_status_t *radio)
     uint32_t f_a = radio->vfo_channels[VFO_A].rx_freq_hz;
     snprintf(freq_str, sizeof(freq_str), "%03u.%05u", (unsigned int)(f_a / 1000000), (unsigned int)((f_a % 1000000) / 10));
     display_draw_string(10, 30, freq_str, radio->state == RADIO_STATE_TX ? COLOR_RED : COLOR_WHITE, bg_a, 2);
-    display_draw_string(10, 50, "ZONE: TURKIYE | CSQ", COLOR_LIGHTGREY, bg_a, 1);
+    display_draw_string(10, 50, "RX  12m CALLING  ANTALYA", COLOR_LIGHTGREY, bg_a, 1);
 
     /* 3. VFO B KUTUSU (67..113 piksel) */
     bool is_vfo_b = (radio->active_vfo == VFO_B);
