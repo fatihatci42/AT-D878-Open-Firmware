@@ -124,9 +124,106 @@
 200049B8 chan_rec_a             u8[128] # side A channel/VFO record (codeplug channel format; VFO A = channel 4000 @ NAND 0xFC0800, 2nd half @ +0x2000): +0 RX BCD 10 Hz, +4 TX offset BCD, +8 sign/bw/power/type
 20004A38 chan_rec_b             u8[128] # side B record (VFO B = channel 4001 @ NAND 0xFC0840)
 200003E0 other_chan_rec         ptr    # record of the non-main side (cur_chan_rec = main side)
-200003C4 rx_freq_a              u32    # side A RX, 10 Hz units (sides_reload_freqs)
-200003C8 rx_freq_b              u32    # side B RX, 10 Hz units
-200003B8 tx_freq_a              u32    # side A TX, 10 Hz units
-200003BC tx_freq_b              u32    # side B TX, 10 Hz units
+200003C4 rx_freq_a              u32    # MAIN side RX (cur_chan_rec), 10 Hz units; not literally side A (sides_reload_freqs)
+200003C8 rx_freq_b              u32    # SUB side RX (other_chan_rec), 10 Hz units
+200003B8 tx_freq_a              u32    # MAIN side TX incl. repeater offset, 10 Hz units
+200003BC tx_freq_b              u32    # SUB side TX, 10 Hz units
 20000CB8 rf_side                u8     # side the RF is on now (0 A, 1 B); rx/tx_freq_10hz follow it
 200065E4 freq_entry_digits      u8[10] # keypad frequency entry string (vfo_freq_digit_entry)
+20000F5D aprs_3rdparty_hdr      u8     # # '}' 3rd-party frame: inner header was parsed
+20000F5E aprs_3rdparty_nodelim  u8     # # '}' with no ',' found in first 100 B (bare 3rd-party layout)
+20000F72 aprs_comment_start     u8     # # index into aprs_rx_frame where the comment begins (aprs_comment_end)
+20000F74 aprs_pos_fmt           u8     # # 0 timestamped pos, 1 Mic-E, 2 object ';', 3 item ')' (build_record switch)
+20000FFC aprs_ack_number        u8     # [5] # message ack id from '{nnnnn'
+20001006 aprs_ack_pending       u8     # # msg carried '{': send ack after store
+2000A518 aprs_kind_bits         u16    # # message-kind enable bits: 1 position 2 other 4 object 8 item 0x10 message 0x20 telemetry 0x40 $raw 0x80 status 0x100 3rdparty/T
+2000C080 aprs_tp_src            u8     # [9] # 3rd-party header source call string
+2000C08B aprs_tp_dst            u8     # [9] # 3rd-party header dest call string
+2000C095 aprs_tp_hdr            u8     # [81] # 3rd-party header data field (scan to '*')
+2000C2AE aprs_msg_to            u8     # [10] # addressed-to field of a received message
+2000C2B9 aprs_body              u8     # [200] # received body text (status/telemetry/object/msg body)
+20000F5F aprs_symbol_table      u8     # # symbol table char ('/''\' or '!''A'...), also PHG-gate byte
+20000F60 aprs_symbol            u8     # # symbol char
+20000F62 aprs_speed_str         u8     # [5] # speed, ASCII, knots -> aprs_distance_to_units/units
+20000F67 aprs_course_str        u8     # [5] # course ASCII (aprs_course_to_units)
+20000F6C aprs_dist_str          u8     # [6] # distance ASCII (aprs_distance_to_units)
+2000015C sig_seq_mode           u8     # # 1 tone sequence, 4 AFSK armed (set by afsk_tx_arm)
+20000164 sig_seq_wait_ms        u8     # # TIM7 1ms countdown between sig_seq steps
+20000168 tone_seq_active        u8     # # !=0 blocks sig_seq_step (dtmf/tone seq owns the sequencer)
+20000169 sig_seq_state          u8     # # signal sequencer state: 0 idle, 1-13 tones, 14-16 AFSK frame TX; aprs_msg_send_ack spins while !=0
+20000E5C aprs_tx_kind           u8     # # 0 beacon, 1 message, 2 message-ack (aprs_build_tx_frame)
+20000E60 aprs_tx_frame_len      u8     # # length of the frame at aprs_tx_frame
+2000A5B3 aprs_tx_frame          u8     # [?] # built AX.25 TX frame, flag 0x7e first; modulated destructively in place
+20000E62 afsk_tx_byte_idx       u8     # # bit-pump cursor: byte index into aprs_tx_frame
+20000E64 afsk_tx_bit            u8     # # bit-pump cursor: bit within byte
+20000E66 afsk_tx_preamble_flags u8     # # bit-pump: inside-flag/edge state
+20000E6E afsk_tx_active         u8     # # bit-pump enabled
+20000E71 afsk_tx_done           u8     # # frame fully modulated (consumed by sig_seq s16)
+20000E88 aprs_tx_restore_after  u8     # # radio state to restore after AFSK TX (consumed by sig_seq_s16_afsk_end)
+2000C5FA aprs_msg_src6          u8     # [6] # src call used for msg TX + ack
+2000C600 aprs_msg_src_ssid      u8     # # src ssid for msg TX + ack
+2000C601 aprs_msg_dest9         u8     # [9] # dest 'call-ssid' for msg TX + ack, exact 9-byte fit
+2000C63A aprs_msg_requester_call u8     # [6] # requester call from a received message (aprs_sms_build_record)
+2000C640 aprs_msg_requester_ssid u8     # # requester ssid from a received message
+200011C5 g_sct_boot_mode        u8     # SCT boot-block variant: 0 = send as stored; 1/2/3 patch bytes at block offsets 0x34C/0x352/0x45D while sending
+20001088 usb_tx_done            u8     # 1 = last usb_cdc_tx finished (set by usb_cdc_in_done; a multiple of 64 gets a ZLP first)
+2000108C usb_tx_len             u32    # length of the transfer usb_cdc_tx started; usb_cdc_in_done sends a ZLP if it is a multiple of 64
+20000B50 aprs_tx_freq_10hz      u32    # APRS AFSK TX frequency used by rf_tx_aprs_afsk; set from the channel's APRS report slot on channel switch
+2000A475 aprs_preamble_flags    u8     # flags sent before an AFSK frame (afsk_state_reset), default 0x3C
+20000984 menu_icon_shift        u8     # top-menu icon index +1 for IDs >= 8 when set (renderer FUN_08035114)
+20000960 lcd_round_flags        u8     # corner-rounding flags for lcd_fill_rect_rounded (icon row draw)
+20001328 OSTime                 u32    # uC/OS tick counter (5 ms), 0 at boot
+2000FA54 g_sct_enc_enabled      u8     # active encryption on = algo byte & 1
+2000FA55 g_sct_active_key_rec   u8[34] # {id, algo, key[32]} active encryption key record (sct_param_set op1 id 0x1e)
+20004F9C g_cur_aes_key_rec      u8[33] # cached AES key record for selected id
+20004FDC g_cur_arc4_key_rec     u8[33] # cached ARC4 key record for selected id
+2000501C g_aes_key_bitmap       u8[32] # which AES key ids are defined (NAND 0x24c8000)
+2000503C g_arc4_key_bitmap      u8[32] # which ARC4 key ids are defined
+20001158 g_sct_enc_iv           u32    # rotating 4-byte IV, ticked by tmr_10ms_soft_timers (AnyTone 3.03 'variable IV')
+2000145A g_aes_sbox16           u16[256] # AES S-box as u16 table in .data (nibble-indexed lookup)
+20012F60 g_chand_frame          u8     # CHAN_D frame staging: [len][3x{7B+tag}]...
+200012CC g_chand_frame_len      u8     # 0x1B enc on / 0x24 off
+2000041C g_aes_prov_flags       u16    # AES key provisioning enabled
+20000426 g_arc4_prov_flags      u16    # ARC4 key provisioning enabled
+20000420 g_aes_key_sel          u16    # selected AES key id (bit15 = algo variant 0x1B)
+20000422 g_arc4_key_sel         u16    # selected ARC4 key id (bit15 variant)
+2000505C g_side_key_a           u8[6]  # side-A {id,key[5]} (dual-watch key cache)
+2000506C g_side_key_b           u8[6]  # side-B {id,key[5]}
+080DE5E2 g_enc_iv_default       u8[16] # fixed IV block 12345678 b451463a 41d78991 a49a6402 - legacy '12345678' fixed IV extended; loaded by sct_enc_ctx_clear
+20001154 g_sct_enc_iv_step      u32    # increments per 10ms while g_keypress_hold active; g_sct_enc_iv += step (triangular counter, predictable)
+20000908 g_keypress_hold        u32    # set by keypad_scan on key press (1200ms etc), counts down per 10ms; gates the IV stepper - IV only moves after user key presses
+20014B8B g_rc4_s                u8[256] # RC4 KSA state (rc4_ksa)
+20014A82 g_aes_chain_buf        u8[144] # chained AES blocks feeding CHAN_D blob
+20014CE8 g_aes_schedule         u8[240] # AES round-key schedule (aes_key_expand output)
+200149E7 g_rc4_keystream        u8[128] # RC4 PRGA keystream blocks
+20012FB5 g_enc_key_iv_seed      u8[9]  # ARC4 seed = key[5]||IV[4] (rc4 key||IV form)
+2000124B sct_data_ring_rd       u8     # sct_data_ring read index (0..9)
+2000124C sct_data_ring_wr       u8     # sct_data_ring write index (0..9)
+2000124D sct_data_ctl           u8     # bit5 pop-enable for sct_data_ring
+20012C2C sct_data_ring          u8[290] # 10 x 0x1d far-end data-frame slot ring (rd/wr 0x2000124b/4c)
+2000F657 sct_data_latched       u8[29] # far-end 0x77 'C' data-frame staging; 0x77 handler copies data[3]+2 bytes - OOB write past it
+20001218 dmr_data_rx_len        u16    # total reassembled length; guard <0x14b in sct_data_reasm_copy
+2000121A dmr_data_tx_len        u16    # outbound data length, set by dmr_data_tx_load
+20001258 dmr_data_blocks        u8     # blocks remaining; OTA-set = param[8]&0x7f; decremented per block
+20001259 dmr_data_blocks_init   u8     # snapshot of dmr_data_blocks at header; stride = init - remaining
+2000125A dmr_data_off           u8     # bytes consumed so far in current block run
+200012D0 sct_crypt_mode         u8     # 0 none, 1 ARC4, 4 AES-128, 5 AES-256; set from OTA advert byte &7
+200012D3 sct_crypt_key_id       u8     # configured key id that must match an advert when follow is off
+200012D4 sct_crypt_follow       u8     # nonzero => advertised key id accepted with NO comparison
+200012D5 sct_crypt_mismatch     u8     # set when an advert key id was rejected
+200012D6 sct_crypt_key_active   u8     # key id actually loaded into the chip
+200149DE arc4_key_staging       u8[9]  # 5B key from keytab + 4B OTA seed; ends exactly at g_rc4_keystream
+20011F18 arc4_keytab            u8[1792] # 256 x 7B; arc4_keytab_get_key(id)=base+(id-1)*7, id raw from OTA advert, unchecked
+2000FD18 aes_keytab             u8[8704] # 256 x 0x22B; aes_keytab_get_key(id,dst,mode) copies 16/24/32B
+20012934 dmr_data_rx_buf        u8[330] # reassembled inbound data (0x14a), verified by dmr_data_rx_verify
+20012A7E dmr_data_tx_buf        u8[330] # outbound data; dmr_data_tx_load bounds len vs 0x14a-off
+20001279 sct_short_msg_total    u8     # VULN-5: peer-chosen block count (frame[10]&0x7f), stride multiplier
+2000127A sct_short_msg_left     u8     # blocks left, -1 per received continuation block
+2000127B sct_short_msg_len      u8     # peer-chosen payload length (<=0x1f)
+2000127C sct_short_msg_armed    u8     # 1 => short-message reassembly active (set by sct_data_short_hdr_parse)
+2000127D sct_short_msg_rem      u8     # (blk*total-len-4) mod 256 -- the VULN-5 truncated guard
+20012D4E dmr_short_rx_buf       u8[61] # short-message staging; VULN-5 write walk reaches +0xB58
+20001227 sct_data_session_state u8     # active data-session state; 0 = none. Set by dmr_rx_event_sm / FUN_0808fe34, cleared by dmr_state_clear. Gates the VULN-5 copier path
+20001278 sct_data_frame_state   u8     # = frame[0] bit7 + 1, peer-chosen per frame; copier runs when it != sct_data_session_state
+2000FA1F dmr_own_id_be24        u8[3]  # this radio's DMR ID, big-endian 24-bit; sct_data_id_match type 3 requires an exact match
+20012650 sct_short_msg_flags    u32    # bit30 set/cleared around each block copy and at short-message completion (in-flight/notify latch); RMW, not a pointer

@@ -1,95 +1,70 @@
-# Tersine Mühendislik (RE) Altyapısı
+# AnyTone AT-D878UV AI Firmware Kitchen
 
-Bu klasör, AnyTone AT-D878UV/UVII V4.00 stok firmware'inin tersine mühendislik
-araç zincirini içerir.
+**Add features to your AnyTone 878 by describing them in plain English.**  
+*(Waterfall spectrum scope, software APRS RX without Bluetooth, KISS TNC over USB, and whatever else you want to invent.)*
 
-Stok firmware telif korumalıdır ve bu repoya dahil değildir; herkes kendi
-kopyasını temin eder (`scripts/get_firmware.py` ile hash doğrulamalı).
+![The waterfall scope, APRS receive and TNC mode, captured from the radio's own screen](docs/img/demo.gif)
 
-## Bu Klasörün Görevi
+> **⚠️ Looking for a `.bin` file to download?**  
+> **There isn't one here.** Because of copyright and the number of hardware variants, this repo does not distribute pre-built firmware. Instead, **it turns an AI coding tool (like Claude Code) into an expert AnyTone firmware engineer.** You feed it your stock AnyTone 4.00 firmware file, tell it which mods you want (or invent new ones), and it patches, compiles, and flashes the radio for you.
 
-### 1. Bilgi Entegrasyonu
+---
 
-`annotations/` altındaki tersine mühendislik bulguları (~700 fonksiyon adı,
-~60 RAM global'i) Open Firmware geliştirmesine doğrudan referans olur:
+### Hey folks.
+An actual human here, writing this with my fleshy phalanges. There are too many LLM-generated project summaries out there, and frankly it's a bit rude to expect humans to ingest so much flavourless "documentation".
 
-- `annotations/names.txt` → Stok firmware'deki fonksiyon adresi → isim eşlemesi
-- `annotations/globals.txt` → RAM adresi, tip, açıklama (OSRunning, screen_id, radio_settings…)
-- `annotations/functions.txt` → Kesin fonksiyon sınırları
-- `annotations/comments.txt` → Ghidra yorum notları
-- `OVERVIEW.md` → Donanım, görevler, RF yolu, DMR, PC link için yoğun referans haritası
+* This is a complete reverse-engineering map, toolchain, and flashing harness for the AT-D878UV, formatted specifically so an AI agent can read it and safely modify the radio's firmware.
+* Instead of giving you one rigid custom firmware, this is a **firmware factory**. You can mix and match the ready-to-cook mods below, or ask the AI to build a completely custom feature just for your workflow.
+* No programming knowledge required!
 
-**Ne işe yarar?** `firmware/drivers/driver_at1846s.c` yazarken AT1846S'in
-stok firmware'de bit-banged 3-wire GPIO (PB3/PB4/PB5) üzerinden erişildiğini
-buradan öğrenirsiniz. `docs/HARDWARE_ANALYSIS.md`'deki "I2C mi SPI mi?" sorusu
-burada yanıt bulur.
+---
 
-### 2. Araç Entegrasyonu
+### What You Can Build Out of the Box
 
-`tools/` altındaki Python araçları, radyo ile USB kablosu üzerinden doğrudan
-iletişim kurar (debug patch yüklenmiş firmware gerektirir):
+Just tell your AI agent to apply any of these included mods to your firmware (details in [Features](docs/features.md)):
 
-| Araç | İşlev | Open Firmware Karşılığı |
-|------|-------|------------------------|
-| `radio.py` | Flash/dump, peek/poke/call | `tools/radio_io.py` (çapraz platform) |
-| `scope.py` | Spectrum waterfall terminalde | Studio LCD simülatörü |
-| `txaudio.py` | USB'den WAV/TTS TX | Studio Audio modülü |
-| `dec.py` / `decr.py` | Ghidra decompile | Studio Docs modülü |
-| `trace.py` / `xrefs.py` | Fonksiyon analizi | — |
-| `glob.py` | RAM global isimlendirme | — |
+* **Waterfall Spectrum Scope:** Live RF spectrum waterfall right on the radio's screen, with tuning ability.
+* **Software APRS Decoder:** Add APRS RX to *any* 878UV. No Bluetooth module required.
+* **KISS TNC over USB:** Run APRS clients, packet BBS, or Winlink over your standard programming cable. Toggle it right from the main menu.
+* **Knob Scroll for Menus:** Use the top channel knob to scroll menus just like the Up/Down keys.
+* **Invent Your Own:** Ask the AI things like *"Change the low-battery warning threshold"* or *"Make P1 toggle scan,"* and watch it find the memory hooks and patch it.
 
-Windows'ta `tools/radio_io.py` kullanın (saf-pyserial, platform bağımsız).
-Bu klasördeki `radio.py` Linux'a özgüdür (`fcntl`/`termios`).
+**Bonus PC-driven toys** *(works with just the baseline debug firmware—nothing extra to flash)*:
+* `tools/scope.py` — Full UHF waterfall right in your Linux terminal (a few seconds per sweep). It's no SDR, but it's free.
+* `tools/txaudio.py` — Transmit a WAV file or text-to-speech straight from your PC over the data cable.
 
-## Kurulum
+---
 
-**Ön koşullar:** Linux, Python 3.10+, Ghidra 12.1.x, `clang`, `curl`.
+### What You Need
 
-```bash
-export GHIDRA_INSTALL_DIR=~/opt/ghidra_12.1.4_PUBLIC
+1. **Your AnyTone AT-D878UV** and the standard USB programming cable.
+2. **A copy of the official AnyTone 4.00 firmware** (you provide your own stock file for your exact model).
+3. **A Linux PC** (native or WSL/VM with USB passthrough).
+4. **An AI coding agent** like **Claude Code** or **OpenAI Codex CLI** (use a good model).
 
-# Sanal ortam (capstone, keystone, unicorn, pyserial, pyghidra)
-scripts/setup_venv.sh
-. .venv/bin/activate
+*The radio's bootloader is never touched. If you ever want to go back, official stock firmware is always one flash away.*
 
-# Stok firmware'i hash doğrulamalı getir
-scripts/get_firmware.py ~/Downloads/D878UV*.zip
+---
 
-# Referans datasheet'leri al (opsiyonel ama önerilir)
-scripts/fetch_refs.sh
+### How to Use It
 
-# Ghidra projesini kur (~4 dk)
-scripts/bootstrap.sh
+1. **Clone this repo** and open your terminal inside the folder.
+2. **Drop your stock AnyTone 4.00 firmware file** (the vendor zip or extracted folder) into the folder.
+3. **Start your AI agent** (e.g., run `claude` in the directory—it will automatically read `CLAUDE.md` and learn the radio's internals).
+4. **Talk to it like a human:**
+   * *"Back up my radio, then build and flash the baseline debug firmware using my 4.00 file."*
+   * Once that's done, say: *"Apply the waterfall scope and knob-scroll mods, then flash my radio."*
 
-# Ghidra HTTP servisini başlat (127.0.0.1:8081)
-scripts/ghidractl start
+The baseline debug firmware is band-unlocked (region 1) and adds the hooks the agent uses to talk to the radio. The first flash goes through the bootloader (hold PTT+PF3 when asked); after that, flashing is buttonless.
 
-# Self-test
-scripts/selftest.sh
-```
+*(PS: If you hate AI and want to do it the old-fashioned way, the docs here are thorough enough to patch and flash manually. It's a slog, but totally doable.)*
 
-## Günlük Kullanım
+---
 
-```bash
-# AT1846S register 0x0D'yi yazan tüm fonksiyonları bul
-tools/xrefs.py -w at1846_reg0d_shadow
+### Where to Go Next
 
-# RF tuning fonksiyonunu decompile et
-tools/dec.py 10 0x0805F504
+* **[Features & Usage](docs/features.md):** How to operate the waterfall scope, knob menus, and KISS TNC on the radio.
+* **[Setup & Internals](docs/setup.md):** Install steps, safety rules, and how the memory-hooking harness works
 
-# Yeni fonksiyon isimle
-echo "0805F504 at1846_set_freq" | tools/ren.py
-tools/names_snapshot.py
-
-# Spectrum waterfall
-tools/scope.py
-```
-
-## Klasör Bağımsızlığı
-
-Bu klasördeki `tools/`, `docs/`, `scripts/` ve `firmware/` klasörleri
-üst dizindeki Open Firmware projesinin aynı isimli klasörlerinden
-**tamamen bağımsızdır** ve stok firmware RE altyapısına aittir.
-
-Donanım bulgularının Open Firmware sürücülerine uygulanması için:
-`../docs/REVERSE_ENGINEERING_BRIDGE.md`
+### License
+MIT ([LICENSE](LICENSE)), Copyright (c) 2026 MadCamel. The AnyTone firmware itself is not included and not covered: everyone uses their own copy.

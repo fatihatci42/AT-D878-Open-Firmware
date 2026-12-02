@@ -55,7 +55,16 @@ reverse-engineering/**/*.gzf
 reverse-engineering/**/*.CDD
 reverse-engineering/**/*.cdd
 # Telifli referans datasheetler (scripts/fetch_refs.sh ile yerelde)
-reverse-engineering/docs/ref/
+# SCT3258 belgesi (CT3258_DRIVER_GUIDE, OPCODE_FIELD_MAP vb.) açık kaynak
+# olduğu için repoya dahildir; sadece kapalı kaynak datasheet'ler hariç tutulur
+reverse-engineering/docs/ref/at1846*/
+reverse-engineering/docs/ref/rda*/
+reverse-engineering/docs/ref/bk1080*/
+reverse-engineering/docs/ref/st7735*/
+reverse-engineering/docs/ref/ubx*/
+reverse-engineering/docs/ref/anytone-flash-tools/
+reverse-engineering/docs/ref/uC-OS2/
+reverse-engineering/docs/ref/stdperiph/
 # Yerel ortamlar
 reverse-engineering/.venv/
 reverse-engineering/.venv-*/

@@ -29,16 +29,19 @@ build "debug channel v2 (on r1) D878UV" 52ad22053fbfa64615bada2bbf5242b5e9630430
 	"$ROOT/out/D878UV_V4.00_bandunlock_r1_dbg2/D878UV_V4.00_bandunlock_r1_dbg2.bin" "$PY" "$ROOT/patches/mkpatch_debug.py"
 build "mods: baseline + capture" 84edf634835ba1380fcc2cc874fd10153c130768615358e304dfb59b0ab9a58c \
 	"$ROOT/out/D878UV_V4.00_base+capture/D878UV_V4.00_base+capture.bin" "$PY" "$ROOT/patches/modbuild.py" capture
-build "mods: baseline + aprs_rx" 13cc5c67164f29e97924e86d92a8ab73b10cdaa70f281a3c988b10d3a720b75d \
+build "mods: baseline + aprs_rx" 65787cf648d531254c1f4536c68ead6256417ce63f2286895464ade4140b6ab4 \
 	"$ROOT/out/D878UV_V4.00_base+aprs_rx/D878UV_V4.00_base+aprs_rx.bin" "$PY" "$ROOT/patches/modbuild.py" aprs_rx
-build "mods: baseline + aprs_rx + scope" beba08d79215ea19cf144db3e73d611b69652b5e056f7828408a25c951e7e42d \
+build "mods: baseline + aprs_rx + scope" 860f55cff983d5eb18dc0f08d7c6e23578e1cdeb304f35d5547c1398f3370780 \
 	"$ROOT/out/D878UV_V4.00_base+aprs_rx+scope/D878UV_V4.00_base+aprs_rx+scope.bin" "$PY" "$ROOT/patches/modbuild.py" aprs_rx scope
+check "selfflash: flasher emulated (USB + flash controller models, both bank1 page sizes)" \
+	"$PY" "$ROOT/tools/selfflash.py" selftest
 check "modbuild refuses capture+aprs_rx (same TIM6 hook)" sh -c "'$PY' -I '$ROOT/patches/modbuild.py' capture aprs_rx 2>&1 | grep -q 'either/or'"
 
 echo "offline tools"
 check "raminit: chanset option table -> Band width desc" sh -c \
 	"'$PY' '$ROOT/tools/raminit.py' 200006f0 1 2>/dev/null | grep -q '200006f0 \[ 0\] 080a9680'"
 check "radio.py --help" "$PY" "$ROOT/tools/radio.py" --help
+check "flash.py --help" "$PY" "$ROOT/tools/flash.py" --help
 check "txaudio.py --help" "$PY" "$ROOT/tools/txaudio.py" --help
 check "scope.py --help" "$PY" "$ROOT/tools/scope.py" --help
 check "afsk1200 reference decoder selftest" "$PY" -I "$ROOT/tools/afsk1200.py" --selftest
