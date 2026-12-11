@@ -1,0 +1,2279 @@
+<!DOCTYPE html>
+<!--
+  Copyright 2026 TA2VIP
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+-->
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>TA2VIP — AT-D878UV II Plus Gerçek ARM Cortex-M4F Firmware Simülatörü</title>
+<style>
+  :root {
+    --bg: #0d1117; --card: #161b22; --border: #30363d;
+    --text: #e6edf3; --muted: #8b949e; --accent: #2f81f7;
+    --ok: #3fb950; --warn: #d29922; --err: #f85149;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+  }
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;
+  }
+  header h1 { font-size: 16px; margin: 0; }
+  header span { color: var(--muted); font-size: 11px; }
+  .grid { display: grid; grid-template-columns: 360px 1fr 340px; gap: 12px; align-items: start; }
+  @media (max-width: 1160px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .card h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;
+    color: #79c0ff; margin: 0 0 8px 0; border-bottom: 1px solid var(--border); padding-bottom: 5px;
+  }
+  .lcd-bezel {
+    background: #080a0f; border: 4px solid #30363d; border-radius: 10px;
+    padding: 10px; display: flex; flex-direction: column; align-items: center;
+  }
+  .encoder { display: flex; align-items: center; justify-content: flex-end; gap: 7px; margin-bottom: 8px; }
+  .encoder-wheel { border-radius: 50%; width: 36px; height: 36px; padding: 0; font-size: 19px; }
+  canvas#lcd.dimmed { filter: brightness(0.28); }
+  canvas#lcd { width: 320px; height: 256px; image-rendering: pixelated; border: 1px solid #444c56; background: #000; }
+  .row { display: flex; justify-content: space-between; align-items: center; margin: 6px 0; gap: 8px; }
+  .row label { color: var(--muted); flex: 1; font-size: 12px; }
+  input[type="range"] { flex: 1.3; accent-color: var(--accent); }
+  .val { font-family: monospace; color: #79c0ff; min-width: 72px; text-align: right; font-size: 12px; }
+  button, .file-btn {
+    background: #21262d; color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 7px 11px; cursor: pointer; font-size: 12px; font-weight: 600;
+  }
+  button:hover, .file-btn:hover { border-color: #8b949e; }
+  button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; }
+  button.ptt { background: #6e1c1c; border-color: var(--err); color: #fff; width: 100%; padding: 10px; }
+  button.ptt.active { background: var(--err); box-shadow: 0 0 12px rgba(248,81,73,0.7); }
+  .keypad-wrap { display: grid; grid-template-columns: 78px 1fr; gap: 8px; margin-top: 10px; }
+  .side-keys { display: flex; flex-direction: column; gap: 6px; }
+  .nav-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 5px; }
+  .num-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .num-keys button, .nav-keys button { padding: 7px 4px; font-family: monospace; font-size: 12px; }
+  .pin-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; font-family: monospace; font-size: 11px; }
+  .pin { display: flex; justify-content: space-between; padding: 4px 6px; background: #0d1117; border: 1px solid var(--border); border-radius: 4px; }
+  .badge { padding: 1px 5px; border-radius: 3px; font-weight: bold; font-size: 10px; }
+  .hi { background: rgba(63,185,80,0.2); color: var(--ok); }
+  .lo { background: rgba(139,148,158,0.15); color: var(--muted); }
+  .tx { background: rgba(248,81,73,0.25); color: var(--err); }
+  pre.log {
+    background: #0d1117; border: 1px solid var(--border); border-radius: 6px;
+    padding: 8px; height: 190px; overflow-y: auto; font-family: monospace;
+    font-size: 11px; color: #a5d6ff; margin: 6px 0 0 0; line-height: 1.4;
+  }
+  table.regs { width: 100%; border-collapse: collapse; font-family: monospace; font-size: 11px; }
+  table.regs td, table.regs th { border-bottom: 1px solid var(--border); padding: 3px 5px; text-align: left; }
+  table.regs th { color: var(--muted); }
+  .lang-switch { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .lang-switch button { border: 0; border-radius: 0; padding: 6px 9px; font-size: 11px; background: #161b22; color: var(--muted); }
+  .lang-switch button.active { background: #1f6feb; color: #fff; }
+  footer.sim-footer { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 data-i18n="headerTitle">TA2VIP — AT-D878UV II Plus Gerçek ARM Cortex-M4 (Thumb-2) Donanım Emülatörü</h1>
+    <span data-i18n="headerSub">Sıfır sabit UI • Yalnızca seçilen .CDD / .bin dosyasındaki makine kodunu çalıştırır • Apache-2.0</span>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    <div class="lang-switch" role="group" aria-label="Language / Dil">
+      <button id="btnLangTr" type="button" class="active" onclick="setLanguage('tr')">TR</button>
+      <button id="btnLangEn" type="button" onclick="setLanguage('en')">EN</button>
+    </div>
+    <label for="fwFile" class="file-btn" data-i18n="btnSelectFw">Firmware Seç (.CDD / .bin)</label>
+    <input id="fwFile" type="file" accept=".cdd,.CDD,.bin,.BIN" style="display:none" onchange="loadFirmwareFile(this.files[0])">
+    <label for="nandFile" class="file-btn" style="background:#1f2937;border:1px solid #30363d;" data-i18n="btnSelectNand">SPI NAND (256MB .bin / .spi)</label>
+    <span id="nandName" style="font-size:11px;color:var(--muted);"></span>
+    <input id="nandFile" type="file" accept=".bin,.BIN,.spi,.SPI" style="display:none" onchange="loadNandFile(this.files[0])">
+    <button id="btnRun" class="primary" onclick="toggleRun()" disabled>Çalıştır</button>
+    <button id="btnReset" onclick="resetCpu()" disabled data-i18n="btnReset">Reset</button>
+  </div>
+</header>
+
+<div class="card" style="margin-bottom:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+  <div><strong>Firmware:</strong> <span id="fwName" style="font-family:monospace;color:#facc15;">Henüz yüklenmedi (.CDD / .bin seçin)</span></div>
+  <div id="cpuStats" style="font-family:monospace;font-size:11px;color:var(--muted);">PC: 0x00000000 | SP: 0x00000000 | Döngü: 0 | Durum: Bekliyor</div>
+</div>
+
+<div class="grid">
+  <!-- SOL: LCD + TUS TAKIMI + ANALOG -->
+  <div style="display:flex;flex-direction:column;gap:12px;">
+    <div class="card">
+      <h2>ST7735S LCD (160×128 RGB565 • PE7..14 + PB10..13)</h2>
+      <div class="encoder" aria-label="Kanal enkoderi">
+        <span data-i18n="lblChannel">Kanal</span>
+        <button type="button" onclick="turnEncoder(-1)" aria-label="Saat yönünün tersine bir kademe">−</button>
+        <button type="button" class="encoder-wheel" aria-label="Kanal enkoderi. Ok tuşları veya fare tekerleği ile döndürün."
+          onwheel="event.preventDefault(); if (event.deltaY) turnEncoder(event.deltaY < 0 ? 1 : -1)"
+          onkeydown="if (['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].includes(event.key)) { event.preventDefault(); turnEncoder(event.key === 'ArrowUp' || event.key === 'ArrowRight' ? 1 : -1); }">◉</button>
+        <button type="button" onclick="turnEncoder(1)" aria-label="Saat yönünde bir kademe">+</button>
+      </div>
+      <div class="encoder" role="group" aria-label="Simülatör hoparlörü">
+        <span data-i18n="lblSpeaker">Hoparlör</span>
+        <button type="button" onclick="adjustSpeakerVolume(-10)" aria-label="Sesi kıs">−</button>
+        <output id="speakerVolume" aria-live="polite">20%</output>
+        <button type="button" onclick="adjustSpeakerVolume(10)" aria-label="Sesi aç">+</button>
+        <button type="button" onclick="playSpeakerTest()" data-i18n="btnTestTone">Sesi test et</button>
+      </div>
+      <div class="lcd-bezel">
+        <canvas id="lcd" width="160" height="128"></canvas>
+      </div>
+      <div id="lcdSleepHint" hidden data-i18n="lcdSleep">Ekran uykuda. İlk tuş arka ışığı uyandırır.</div>
+      <div class="keypad-wrap">
+        <div class="side-keys">
+          <button id="btnPtt" class="ptt"
+            onpointerdown="pressSideKey(event,'PTT')" onpointerup="releaseSideKey(event,'PTT')" onpointercancel="releaseSideKey(event,'PTT')" onlostpointercapture="releaseSideKey(event,'PTT')">
+            PTT<br><span style="font-size:9px;font-weight:normal;">PA10=0</span>
+          </button>
+          <button onpointerdown="pressSideKey(event,'PF1')" onpointerup="releaseSideKey(event,'PF1')" onpointercancel="releaseSideKey(event,'PF1')" onlostpointercapture="releaseSideKey(event,'PF1')">PF1</button>
+          <button onpointerdown="pressSideKey(event,'PF2')" onpointerup="releaseSideKey(event,'PF2')" onpointercancel="releaseSideKey(event,'PF2')" onlostpointercapture="releaseSideKey(event,'PF2')">PF2</button>
+          <button onpointerdown="pressSideKey(event,'PF3')" onpointerup="releaseSideKey(event,'PF3')" onpointercancel="releaseSideKey(event,'PF3')" onlostpointercapture="releaseSideKey(event,'PF3')">PF3</button>
+        </div>
+        <div>
+          <div class="nav-keys">
+            <button onclick="pulseKey('MENU')">Menu</button>
+            <button onclick="pulseKey('UP')">▲</button>
+            <button onclick="pulseKey('DOWN')">▼</button>
+            <button onclick="pulseKey('EXIT')">Back</button>
+            <button onclick="pulseKey('P1')">P1</button><button onclick="pulseKey('P2')">P2</button>
+          </div>
+          <div class="num-keys">
+            <button onclick="pulseKey('1')">1</button><button onclick="pulseKey('2')">2</button><button onclick="pulseKey('3')">3</button>
+            <button onclick="pulseKey('4')">4</button><button onclick="pulseKey('5')">5</button><button onclick="pulseKey('6')">6</button>
+            <button onclick="pulseKey('7')">7</button><button onclick="pulseKey('8')">8</button><button onclick="pulseKey('9')">9</button>
+            <button onclick="pulseKey('*')">*</button><button onclick="pulseKey('0')">0</button><button onclick="pulseKey('#')">#</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 data-i18n="cardGps">Sanal GPS</h2>
+      <label><input id="gpsEnabled" type="checkbox" checked onchange="setVirtualGps(this.checked)"> <span data-i18n="lblGpsSend">Ankara konumunu gönder</span></label>
+      <div data-i18n="lblGpsCoords">39.9334° K · 32.8597° D</div>
+    </div>
+
+    <div class="card">
+      <h2 data-i18n="cardAdc">Analog Girişler (ADC • 0x4001244C)</h2>
+      <div class="row">
+        <label for="slBat" data-i18n="lblBat">Batarya (PC1 / CH11)</label>
+        <input id="slBat" type="range" min="0" max="4095" value="2350" oninput="updateAnalogLabels()">
+        <span id="valBat" class="val">2350</span>
+      </div>
+      <div class="row">
+        <label for="slRxAudio" data-i18n="lblRxAudio">Ham RX ses örneği (PC0 / CH10)</label>
+        <input id="slRxAudio" type="range" min="0" max="4095" value="650" oninput="updateAnalogLabels()">
+        <span id="valRxAudio" class="val">650</span>
+      </div>
+      <div class="row">
+        <label for="slPc2" data-i18n="lblPc2">Ham ADC (PC2 / CH12)</label>
+        <input id="slPc2" type="range" min="0" max="4095" value="0" oninput="updateAnalogLabels()">
+        <span id="valPc2" class="val">0</span>
+      </div>
+      <div class="row">
+        <label for="slPc3" data-i18n="lblPc3">Ham ADC (PC3 / CH13)</label>
+        <input id="slPc3" type="range" min="0" max="4095" value="0" oninput="updateAnalogLabels()">
+        <span id="valPc3" class="val">0</span>
+      </div>
+      <div class="row">
+        <label for="slRssi" data-i18n="lblRssi">RF sinyal gücü (RSSI)</label>
+        <input id="slRssi" type="range" min="0" max="4095" value="0" oninput="updateAnalogLabels()">
+        <span id="valRssi" class="val">0</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ORTA: CANLI GPIO + VERI YOLU LOGU -->
+  <div style="display:flex;flex-direction:column;gap:12px;">
+    <div class="card">
+      <h2 data-i18n="cardGpio">Canlı GPIO & Çevre Birimi Durumu (MMIO)</h2>
+      <div class="pin-grid" id="pinGrid"></div>
+    </div>
+    <div class="card">
+      <h2 data-i18n="cardBusLog">Donanım Veri Yolu Günlüğü (CPU Çıktısı)</h2>
+      <button onclick="document.getElementById('busLog').textContent=''" data-i18n="btnClear">Temizle</button>
+      <pre id="busLog" class="log"></pre>
+    </div>
+  </div>
+
+  <!-- SAG: ONLINE DEBUGGER + CPU YAZMACLARI + AT1846S -->
+  <div style="display:flex;flex-direction:column;gap:12px;">
+    <div class="card">
+      <h2 data-i18n="cardDbg">Online Debugger (Adım / Breakpoint / PC)</h2>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+        <button id="btnStep1" onclick="stepN(1)" disabled data-i18n="btnStep1">Adım (1)</button>
+        <button id="btnStep100" onclick="stepN(100)" disabled data-i18n="btnStep100">Adım (100)</button>
+        <button id="btnStep10k" onclick="stepN(10000)" disabled data-i18n="btnStep10k">Adım (10K)</button>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;">
+        <span style="font-size:11px;color:var(--muted);">BP:</span>
+        <input id="bpInput" type="text" placeholder="0x08041f58" style="flex:1;background:#0d1117;color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 6px;font-family:monospace;font-size:11px;">
+        <button onclick="setBreakpoint()" data-i18n="btnBpSet">Ayarla</button>
+        <button onclick="clearBreakpoint()" data-i18n="btnBpClear">Sil</button>
+      </div>
+      <div id="dbgFlags" style="font-family:monospace;font-size:11px;color:#facc15;margin-bottom:6px;">N:0 Z:0 C:0 V:0 | ISR:0 | BP: Yok</div>
+      <pre id="dbgDisasm" class="log" style="height:135px;margin:0;"></pre>
+    </div>
+    <div class="card">
+      <h2 data-i18n="cardCpuRegs">ARM Cortex-M4 Yazmaçları</h2>
+      <table class="regs" id="cpuRegs"></table>
+    </div>
+    <div class="card">
+      <h2 data-i18n="cardAtRegs">AT1846S SPI Kayıtları (Firmware Yazdıkça Dolur)</h2>
+      <table class="regs" id="atRegs"></table>
+    </div>
+  </div>
+</div>
+
+<footer class="sim-footer" data-i18n="footerNotice">
+  TA2VIP • Bağımsız açık kaynak donanım emülatörü (Apache-2.0). AnyTone / Qixiang Electron ile resmî bağı yoktur; telifli firmware veya ikon dosyası içermez.
+</footer>
+
+<script>
+// ==================== DIL DESTEGI (TR / EN) ====================
+const I18N = {
+  tr: {
+    pageTitle: "TA2VIP — AT-D878UV II Plus Gerçek ARM Cortex-M4F Firmware Simülatörü",
+    headerTitle: "TA2VIP — AT-D878UV II Plus Gerçek ARM Cortex-M4 (Thumb-2) Donanım Emülatörü",
+    headerSub: "Sıfır sabit UI • Yalnızca seçilen .CDD / .bin dosyasındaki makine kodunu çalıştırır • Apache-2.0",
+    btnSelectFw: "Firmware Seç (.CDD / .bin)",
+    btnSelectNand: "SPI NAND (256MB .bin / .spi)",
+    btnReset: "Reset",
+    btnRun: "Çalıştır",
+    btnPause: "Duraklat",
+    fwNone: "Henüz yüklenmedi (.CDD / .bin seçin)",
+    lblChannel: "Kanal",
+    lblSpeaker: "Hoparlör",
+    btnTestTone: "Sesi test et",
+    lcdSleep: "Ekran uykuda. İlk tuş arka ışığı uyandırır.",
+    cardGps: "Sanal GPS",
+    lblGpsSend: "Ankara konumunu gönder",
+    lblGpsCoords: "39.9334° K · 32.8597° D",
+    cardAdc: "Analog Girişler (ADC • 0x4001244C)",
+    lblBat: "Batarya (PC1 / CH11)",
+    lblRxAudio: "Ham RX ses örneği (PC0 / CH10)",
+    lblPc2: "Ham ADC (PC2 / CH12)",
+    lblPc3: "Ham ADC (PC3 / CH13)",
+    lblRssi: "RF sinyal gücü (RSSI)",
+    cardGpio: "Canlı GPIO & Çevre Birimi Durumu (MMIO)",
+    cardBusLog: "Donanım Veri Yolu Günlüğü (CPU Çıktısı)",
+    btnClear: "Temizle",
+    cardDbg: "Online Debugger (Adım / Breakpoint / PC)",
+    btnStep1: "Adım (1)",
+    btnStep100: "Adım (100)",
+    btnStep10k: "Adım (10K)",
+    btnBpSet: "Ayarla",
+    btnBpClear: "Sil",
+    cardCpuRegs: "ARM Cortex-M4 Yazmaçları",
+    cardAtRegs: "AT1846S SPI Kayıtları (Firmware Yazdıkça Dolur)",
+    footerNotice: "TA2VIP • Bağımsız açık kaynak donanım emülatörü (Apache-2.0). AnyTone / Qixiang Electron ile resmî bağı yoktur; telifli firmware veya ikon dosyası içermez.",
+    cycle: "Döngü",
+    running: "ÇALIŞIYOR",
+    paused: "DURAKLATILDI",
+    waiting: "Bekliyor",
+    none: "Yok",
+    valCol: "Değer",
+    bytesUnit: "bayt",
+    locale: "tr-TR",
+    logKey: k => `Tuş basıldı: ${k}`,
+    logNand: (n, tot, used) => `SPI NAND yüklendi: ${n} (${tot} sayfa, ${used} dolu)`,
+    logFw: n => `Firmware yüklendi ve başlatıldı: ${n}`,
+    logBpSet: a => `Breakpoint ayarlandı: ${a}`,
+    logBpHit: (a, c) => `Breakpoint durdurdu @ ${a} (döngü ${c})`,
+    logFileProto: "Yerel mod: Kendi .CDD / .bin firmware ve isteğe bağlı .spi NAND dosyanızı yukarıdan seçin (veya start-sim.cmd kullanın).",
+    logLoadingDefaults: "Varsayılan V4.00 TR firmware ve NAND yükleniyor...",
+    logNoDefaults: "Hazır. Kendi .CDD / .bin firmware ve isteğe bağlı 256MB .spi NAND dosyanızı yukarıdan seçin.",
+    logLoadErr: msg => "Varsayılan dosyalar yüklenemedi: " + msg
+  },
+  en: {
+    pageTitle: "TA2VIP — AT-D878UV II Plus Real ARM Cortex-M4F Firmware Simulator",
+    headerTitle: "TA2VIP — AT-D878UV II Plus Real ARM Cortex-M4 (Thumb-2) Hardware Emulator",
+    headerSub: "Zero hardcoded UI • Executes real machine code only from selected .CDD / .bin firmware • Apache-2.0",
+    btnSelectFw: "Select Firmware (.CDD / .bin)",
+    btnSelectNand: "SPI NAND (256MB .bin / .spi)",
+    btnReset: "Reset",
+    btnRun: "Run",
+    btnPause: "Pause",
+    fwNone: "Not loaded yet (select .CDD / .bin)",
+    lblChannel: "Channel",
+    lblSpeaker: "Speaker",
+    btnTestTone: "Test tone",
+    lcdSleep: "Display asleep. Any key wakes the backlight.",
+    cardGps: "Virtual GPS",
+    lblGpsSend: "Send Ankara location",
+    lblGpsCoords: "39.9334° N · 32.8597° E",
+    cardAdc: "Analog Inputs (ADC • 0x4001244C)",
+    lblBat: "Battery (PC1 / CH11)",
+    lblRxAudio: "Raw RX audio sample (PC0 / CH10)",
+    lblPc2: "Raw ADC (PC2 / CH12)",
+    lblPc3: "Raw ADC (PC3 / CH13)",
+    lblRssi: "RF signal strength (RSSI)",
+    cardGpio: "Live GPIO & Peripheral State (MMIO)",
+    cardBusLog: "Hardware Bus Log (CPU Output)",
+    btnClear: "Clear",
+    cardDbg: "Online Debugger (Step / Breakpoint / PC)",
+    btnStep1: "Step (1)",
+    btnStep100: "Step (100)",
+    btnStep10k: "Step (10K)",
+    btnBpSet: "Set",
+    btnBpClear: "Clear",
+    cardCpuRegs: "ARM Cortex-M4 Registers",
+    cardAtRegs: "AT1846S SPI Registers (Populated by Firmware)",
+    footerNotice: "TA2VIP • Independent open-source hardware emulator (Apache-2.0). Not affiliated with AnyTone / Qixiang Electron; contains no proprietary firmware or icon assets.",
+    cycle: "Cycles",
+    running: "RUNNING",
+    paused: "PAUSED",
+    waiting: "Waiting",
+    none: "None",
+    valCol: "Value",
+    bytesUnit: "bytes",
+    locale: "en-US",
+    logKey: k => `Key pressed: ${k}`,
+    logNand: (n, tot, used) => `SPI NAND loaded: ${n} (${tot} pages, ${used} populated)`,
+    logFw: n => `Firmware loaded and started: ${n}`,
+    logBpSet: a => `Breakpoint set: ${a}`,
+    logBpHit: (a, c) => `Breakpoint hit @ ${a} (cycles ${c})`,
+    logFileProto: "Local mode: Select your own .CDD / .bin firmware and optional .spi NAND file above (or run start-sim.cmd).",
+    logLoadingDefaults: "Loading default V4.00 TR firmware and NAND...",
+    logNoDefaults: "Ready. Select your own .CDD / .bin firmware and optional 256MB .spi NAND image above.",
+    logLoadErr: msg => "Could not load default files: " + msg
+  }
+};
+let currentLang = (typeof localStorage !== "undefined" && localStorage.getItem("ta2vip_d878_lang") === "en") ? "en" : "tr";
+let lastFwName = "";
+let lastFwBytes = 0;
+
+function t(key) {
+  return I18N[currentLang]?.[key] ?? I18N.tr[key] ?? key;
+}
+
+function setLanguage(lang) {
+  currentLang = lang === "en" ? "en" : "tr";
+  if (typeof localStorage !== "undefined") {
+    try { localStorage.setItem("ta2vip_d878_lang", currentLang); } catch {}
+  }
+  if (document.documentElement) document.documentElement.lang = currentLang;
+  document.title = t("pageTitle");
+  document.getElementById("btnLangTr").classList.toggle("active", currentLang === "tr");
+  document.getElementById("btnLangEn").classList.toggle("active", currentLang === "en");
+  for (const el of document.querySelectorAll("[data-i18n]")) {
+    const key = el.getAttribute("data-i18n");
+    if (I18N[currentLang][key] !== undefined) el.textContent = I18N[currentLang][key];
+  }
+  document.getElementById("fwName").textContent = fwLoaded
+    ? `${lastFwName} (${lastFwBytes.toLocaleString(t("locale"))} ${t("bytesUnit")})`
+    : t("fwNone");
+  document.getElementById("btnRun").textContent = running ? t("btnPause") : t("btnRun");
+  if (typeof renderUI === "function") renderUI();
+}
+
+// ==================== BELLEK VE DONANIM MODELI ====================
+const FLASH_BASE = 0x08004000;
+const FLASH_SIZE = 1008 * 1024;
+const FLASH_END  = FLASH_BASE + FLASH_SIZE;
+const SRAM_BASE  = 0x20000000;
+const SRAM_SIZE  = 96 * 1024;
+const SRAM_END   = SRAM_BASE + SRAM_SIZE;
+
+let flash = new Uint8Array(FLASH_SIZE);
+let sram  = new Uint8Array(SRAM_SIZE);
+const flash16 = new Uint16Array(flash.buffer);
+const flash32 = new Uint32Array(flash.buffer);
+const sram16  = new Uint16Array(sram.buffer);
+const sram32  = new Uint32Array(sram.buffer);
+let fwLoaded = false;
+let running  = false;
+let cycles   = 0;
+const clocksPerStep = 8;
+const coreClockHz = 120_000_000;
+const stepsPerMs = coreClockHz / clocksPerStep / 1000;
+let lastFrameTime = null;
+let stepBudget = 0;
+
+// CPU Registers R0..R15 + xPSR
+const R = new Uint32Array(16);
+let xPSR = 0x01000000; // Thumb bit
+let itState = 0;
+
+// GPIO State (CRL, CRH, IDR, ODR)
+const gpioBases = [0x40010800, 0x40010C00, 0x40011000, 0x40011400, 0x40011800];
+const gpio = {};
+for (const b of gpioBases) {
+  gpio[b] = { crl: 0x44444444, crh: 0x44444444, idr: 0xFFFFFFFF, odr: 0 };
+}
+// Stock side-key inputs are active low.
+const sidePins = { PTT: [0x40010800, 10], PF1: [0x40011800, 1], PF2: [0x40010800, 14], PF3: [0x40010C00, 2] };
+const inputState = { PTT: 1, PF1: 1, PF2: 1, PF3: 1 };
+
+// Peripherals
+let backlightDuty = 0, backlightConfigured = false;
+let stockBacklightProfile = false;
+let backlightDeadline = 0;
+const backlightDelayMs = 30000;
+let rccApb2 = 0, rccApb1 = 0, rccCfgr = 0;
+
+// RTC and backup registers survive an MCU reset.
+const rtcBase = 0x40002800;
+const backupBase = 0x40006C00;
+const backupRegs = new Uint16Array(64);
+let rtcClock = 0, rtcCount = 0, rtcEpoch = null;
+let rtcControl = 0, rtcInterruptMask = 0, rtcPrescaler = 0x8000, rtcAlarm = 0xFFFFFFFF;
+let rtcPower = 0;
+
+function rtcClockHz() {
+  if (!(rtcClock & 0x8000)) return 0;
+  switch ((rtcClock >>> 8) & 3) {
+    case 1: return rtcClock & 1 ? 32768 : 0;
+    case 2: return 40000;
+    case 3: return 8000000 / 128;
+    default: return 0;
+  }
+}
+
+function updateRtc(now) {
+  const hz = rtcClockHz();
+  if (rtcEpoch === null || !hz || (rtcControl & 0x10)) return;
+  const period = (rtcPrescaler + 1) * 1000 / hz;
+  const elapsed = Math.floor((now - rtcEpoch) / period);
+  if (elapsed <= 0) return;
+  if (rtcCount + elapsed > 0xFFFFFFFF) rtcControl |= 4;
+  const alarmDistance = (rtcAlarm - rtcCount) >>> 0;
+  if (elapsed >= (alarmDistance || 0x100000000)) rtcControl |= 2;
+  rtcCount = (rtcCount + elapsed) >>> 0;
+  rtcControl |= 1;
+  rtcEpoch += elapsed * period;
+}
+
+function readRtc(offset) {
+  updateRtc(performance.now());
+  switch (offset) {
+    case 0: return rtcInterruptMask;
+    case 4: return rtcControl | 0x20 | (rtcClockHz() ? 8 : 0);
+    case 0x18: return rtcCount >>> 16;
+    case 0x1C: return rtcCount & 0xFFFF;
+    default: return 0;
+  }
+}
+
+function writeRtc(offset, value) {
+  const now = performance.now();
+  updateRtc(now);
+  if (offset === 0) rtcInterruptMask = value & 7;
+  if (offset === 4) {
+    if ((rtcControl & 0x10) && !(value & 0x10) && rtcClockHz()) rtcEpoch = now;
+    rtcControl = (rtcControl & value & 7) | (value & 0x10);
+  }
+  if (!(rtcControl & 0x10)) return;
+  switch (offset) {
+    case 8: rtcPrescaler = (rtcPrescaler & 0xFFFF) | ((value & 15) << 16); break;
+    case 0xC: rtcPrescaler = (rtcPrescaler & 0xF0000) | (value & 0xFFFF); break;
+    case 0x18: rtcCount = ((rtcCount & 0xFFFF) | (value << 16)) >>> 0; break;
+    case 0x1C: rtcCount = ((rtcCount & 0xFFFF0000) | (value & 0xFFFF)) >>> 0; break;
+    case 0x20: rtcAlarm = ((rtcAlarm & 0xFFFF) | (value << 16)) >>> 0; break;
+    case 0x24: rtcAlarm = ((rtcAlarm & 0xFFFF0000) | (value & 0xFFFF)) >>> 0; break;
+  }
+}
+
+function writeRtcClock(value) {
+  const now = performance.now();
+  updateRtc(now);
+  const previousHz = rtcClockHz();
+  if (value & 0x10000) {
+    backupRegs.fill(0);
+    rtcCount = rtcControl = rtcInterruptMask = 0;
+    rtcPrescaler = 0x8000;
+    rtcAlarm = 0xFFFFFFFF;
+  }
+  rtcClock = value & 0x1833D;
+  if (value & 0x10000 || previousHz !== rtcClockHz()) rtcEpoch = rtcClockHz() ? now : null;
+}
+let sysTick = { ctrl: 0x05, load: 72000, val: 72000 };
+let inIsr = false;
+const at1846Regs = new Uint16Array(128);
+const at1846AgcRegs = new Uint16Array(128);
+let at1846Page = 0;
+at1846Regs[0x00] = 0x1846; // Silicon Chip ID
+
+// ST7735S LCD Framebuffer (160x128)
+const lcdCtx = document.getElementById("lcd").getContext("2d");
+const lcdImg = lcdCtx.createImageData(160, 128);
+const lcdState = {
+  lastWr: 0, cmd: 0, madctl: 0x20,
+  x0: 0, x1: 159, y0: 0, y1: 127,
+  cx: 0, cy: 0, hiByte: -1,
+  params: []
+};
+
+// AT1846S 3-Wire SPI State (PB3=SCLK, PB4=SDIO, PB5=SEN)
+const atSpi = { lastSelected: 0, lastClk: 0, bits: 0, shift: 0, isRead: false, reg: 0, outWord: 0 };
+
+// SPI NAND State (PB8=CS, PB14=SCK, PB15=MOSI, PA15=MISO)
+const nandPages = new Map();
+const nandCache = new Uint8Array(2112).fill(0xFF);
+const nandSpi = { lastCs: 0, lastClk: 0, bits: 0, shift: 0, cmd: 0, byteIdx: 0, addr: 0, col: 0 };
+
+// UART3 TX Buffer
+let uart3Line = [];
+
+const gpsUartBase = 0x40004400;
+const gpsIrq = 38;
+const gpsUart = new Uint16Array(7);
+const gpsByteSteps = Math.ceil(stepsPerMs * 1000 * 10 / 9600);
+let virtualGpsEnabled = true;
+let gpsBurst = "", gpsOffset = 0, gpsByte = -1, gpsByteDue = 0, gpsBurstDue = 0;
+
+function resetGpsRx() {
+  gpsBurst = "";
+  gpsOffset = 0;
+  gpsByte = -1;
+  gpsByteDue = gpsBurstDue = cycles;
+}
+
+function setVirtualGps(enabled) {
+  virtualGpsEnabled = enabled;
+  resetGpsRx();
+}
+
+function nmeaSentence(body) {
+  let checksum = 0;
+  for (const character of body) checksum ^= character.charCodeAt(0);
+  return "$" + body + "*" + checksum.toString(16).toUpperCase().padStart(2, "0") + "\r\n";
+}
+
+function ankaraNmea(now) {
+  const iso = now.toISOString();
+  const utcTime = iso.slice(11, 19).replaceAll(":", "") + ".00";
+  const utcDate = iso.slice(8, 10) + iso.slice(5, 7) + iso.slice(2, 4);
+  // Ankara city-centre test position in degrees and decimal minutes.
+  const position = "3956.0040,N,03251.5820,E";
+  return nmeaSentence("GPRMC," + utcTime + ",A," + position + ",0.0,0.0," + utcDate + ",,,A")
+    + nmeaSentence("GPGGA," + utcTime + "," + position + ",1,08,1.0,938.0,M,0.0,M,,")
+    + nmeaSentence("GPGSV,2,1,08,03,58,170,42,07,41,212,40,11,33,310,38,16,22,035,36")
+    + nmeaSentence("GPGSV,2,2,08,19,67,074,44,22,28,263,37,27,46,119,41,30,17,340,33");
+}
+
+function stepGpsRx() {
+  if (!virtualGpsEnabled || (gpsUart[3] & 0x2004) !== 0x2004
+      || gpsByte >= 0 || cycles < gpsByteDue) return;
+  if (gpsOffset === gpsBurst.length) {
+    if (cycles < gpsBurstDue) return;
+    gpsBurst = ankaraNmea(new Date());
+    gpsOffset = 0;
+    gpsBurstDue = cycles + stepsPerMs * 1000;
+  }
+  gpsByte = gpsBurst.charCodeAt(gpsOffset++);
+  gpsByteDue = cycles + gpsByteSteps;
+}
+
+function readGpsUart(index) {
+  if (index === 0) return 0xC0 | (gpsByte >= 0 ? 0x20 : 0);
+  if (index === 1) {
+    const value = Math.max(gpsByte, 0);
+    gpsByte = -1;
+    return value;
+  }
+  return gpsUart[index];
+}
+
+function logBus(msg) {
+  const el = document.getElementById("busLog");
+  el.textContent = `[${cycles}] ${msg}\n` + el.textContent.slice(0, 6000);
+}
+
+function setInputPin(key, value) {
+  const [base, pin] = sidePins[key];
+  const mask = 1 << pin;
+  inputState[key] = value;
+  if (value) gpio[base].idr |= mask;
+  else gpio[base].idr &= ~mask;
+  if (key === "PTT") document.getElementById("btnPtt").classList.toggle("active", value === 0);
+}
+
+const sidePointers = new Map();
+function pressSideKey(event, key) {
+  if (event.button !== 0 || sidePointers.has(key)) return;
+  event.preventDefault();
+  event.currentTarget.setPointerCapture(event.pointerId);
+  sidePointers.set(key, event.pointerId);
+  setInputPin(key, 0);
+}
+function releaseSideKey(event, key) {
+  if (sidePointers.get(key) !== event.pointerId) return;
+  sidePointers.delete(key);
+  setInputPin(key, 1);
+}
+function releaseSideKeys() {
+  sidePointers.clear();
+  for (const key of Object.keys(inputState)) setInputPin(key, 1);
+}
+window.addEventListener("blur", releaseSideKeys);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) releaseSideKeys();
+});
+
+let activeKey = null;
+const keyQueue = [];
+let keyTransitionCycle = 0;
+let keySampled = false;
+// Active-low keypad matrix shares PE7–PE14 with the LCD data bus.
+const keyMatrixMap = {
+  "1": [13, 0x40011000, 5], "2": [7, 0x40011000, 5],
+  "3": [8, 0x40011000, 5], "4": [9, 0x40011000, 5],
+  "5": [10, 0x40011000, 5], "6": [11, 0x40011000, 5],
+  "7": [12, 0x40011000, 5], "8": [10, 0x40010C00, 1],
+  "9": [11, 0x40010C00, 1], "0": [12, 0x40010C00, 1],
+  "*": [14, 0x40011000, 5], "#": [13, 0x40010C00, 1],
+  "MENU": [7, 0x40010C00, 1], "EXIT": [14, 0x40010C00, 1],
+  "UP": [8, 0x40010C00, 1], "DOWN": [9, 0x40010C00, 1],
+  "P1": [7, 0x40010C00, 2], "P2": [8, 0x40010C00, 2],
+};
+
+function updateKeypadCols() {
+  gpio[0x40011000].idr |= 1 << 5;
+  gpio[0x40010C00].idr |= 0x06;
+  if (!inputState.PF3) gpio[0x40010C00].idr &= ~4;
+  if (!activeKey || !keyMatrixMap[activeKey]) return;
+  const [row, port, pin] = keyMatrixMap[activeKey];
+  if (!(gpio[0x40011800].odr & (1 << row))) gpio[port].idr &= ~(1 << pin);
+}
+
+function pulseKey(k) {
+  if (!fwLoaded || keyQueue.length >= 32) return;
+  keyQueue.push(k);
+  logBus(t("logKey")(k));
+}
+
+const encoderQueue = [];
+let encoderNextStep = 0;
+let encoderA = true;
+const afioExticr = new Uint32Array(4);
+const extiRegs = new Uint32Array(6);
+
+function turnEncoder(direction) {
+  if (!fwLoaded || encoderQueue.length >= 64) return;
+  encoderQueue.push(direction > 0 ? 1 : -1);
+}
+
+function stepEncoder() {
+  const direction = encoderQueue.shift();
+  encoderA = !encoderA;
+  const encoderB = direction > 0 ? !encoderA : encoderA;
+  const port = gpio[0x40011000];
+  port.idr = (port.idr & ~0x300) | (encoderA ? 0x100 : 0) | (encoderB ? 0x200 : 0);
+  const triggerRegister = encoderA ? 2 : 3;
+  // EXTI8 is routed to port C by the firmware; PC9 is sampled for direction.
+  if ((afioExticr[2] & 15) === 2 && (extiRegs[triggerRegister] & 0x100)) extiRegs[5] |= 0x100;
+  encoderNextStep = cycles + 1100000;
+}
+
+let speakerVolume = 20;
+let speakerContext;
+let speakerGain;
+
+function adjustSpeakerVolume(delta) {
+  speakerVolume = Math.max(0, Math.min(100, speakerVolume + delta));
+  document.getElementById("speakerVolume").textContent = speakerVolume + "%";
+  if (speakerGain) speakerGain.gain.value = speakerVolume / 100;
+}
+
+async function playSpeakerTest() {
+  if (!speakerContext) {
+    speakerContext = new AudioContext();
+    speakerGain = speakerContext.createGain();
+    speakerGain.gain.value = speakerVolume / 100;
+    speakerGain.connect(speakerContext.destination);
+  }
+  await speakerContext.resume();
+  const tone = speakerContext.createOscillator();
+  const envelope = speakerContext.createGain();
+  const start = speakerContext.currentTime;
+  tone.frequency.value = 700;
+  envelope.gain.setValueAtTime(0, start);
+  envelope.gain.linearRampToValueAtTime(0.08, start + 0.015);
+  envelope.gain.linearRampToValueAtTime(0, start + 0.18);
+  tone.connect(envelope).connect(speakerGain);
+  tone.start(start);
+  tone.stop(start + 0.18);
+  tone.onended = () => { tone.disconnect(); envelope.disconnect(); };
+}
+
+function updateAnalogLabels() {
+  for (const input of ["Bat", "RxAudio", "Pc2", "Pc3", "Rssi"]) {
+    document.getElementById("val" + input).textContent = document.getElementById("sl" + input).value;
+  }
+}
+
+// PB6 SDA, PB7 SCL. BK1080 (0x20/0x21) and register-addressed device (0x3A/0x3B).
+const fmRegisters = new Uint16Array(32);
+const fmI2c = {};
+const auxiliaryI2cRegisters = new Uint8Array(256);
+function resetFmBus() {
+  Object.assign(fmI2c, {
+    lines: 0, active: false, direction: "address", phase: "data",
+    bits: 0, byte: 0, acknowledged: false, byteIndex: 0, address: 0, register: 0,
+  });
+  fmRegisters.fill(0);
+  auxiliaryI2cRegisters.fill(0);
+}
+resetFmBus();
+
+function updateFmBus(port) {
+  const lines = port.odr & 0xC0;
+  const old = fmI2c.lines;
+  if (lines === old) return;
+  fmI2c.lines = lines;
+  const clock = (lines & 0x80) !== 0;
+  const data = (lines & 0x40) !== 0;
+  const setData = high => {
+    if (high) port.idr |= 0x40;
+    else port.idr &= ~0x40;
+  };
+  if (clock && (old & 0x80) && ((lines ^ old) & 0x40)) {
+    fmI2c.active = !data;
+    fmI2c.direction = "address";
+    fmI2c.phase = "data";
+    fmI2c.bits = fmI2c.byte = fmI2c.byteIndex = 0;
+    setData(true);
+    return;
+  }
+  if (!fmI2c.active) return;
+
+  if (clock && !(old & 0x80)) {
+    if (fmI2c.phase === "receive") {
+      fmI2c.acknowledged = !data;
+      fmI2c.phase = "received";
+    } else if (fmI2c.phase === "ack") {
+      fmI2c.phase = "acked";
+    } else if (fmI2c.phase === "data") {
+      if (fmI2c.direction !== "read") fmI2c.byte = (fmI2c.byte << 1) | Number(data);
+      if (++fmI2c.bits !== 8) return;
+      if (fmI2c.direction === "read") {
+        fmI2c.phase = "receive";
+      } else {
+        if (fmI2c.direction === "address") {
+          fmI2c.address = fmI2c.byte & 0xFE;
+          fmI2c.acknowledged = fmI2c.address === 0x20 || fmI2c.address === 0x3A;
+          fmI2c.direction = fmI2c.acknowledged ? (fmI2c.byte & 1 ? "read" : "write") : "ignore";
+        } else if (fmI2c.direction === "write" && fmI2c.address === 0x3A) {
+          if (fmI2c.byteIndex++ === 0) fmI2c.register = fmI2c.byte;
+          else auxiliaryI2cRegisters[fmI2c.register++ & 255] = fmI2c.byte;
+        } else if (fmI2c.direction === "write") {
+          const reg = (2 + (fmI2c.byteIndex >> 1)) & 31;
+          fmRegisters[reg] = fmI2c.byteIndex & 1
+            ? ((fmRegisters[reg] & 0xFF00) | fmI2c.byte)
+            : (fmI2c.byte << 8);
+          fmI2c.byteIndex++;
+        }
+        fmI2c.phase = "ack";
+      }
+    }
+  } else if (!clock && (old & 0x80)) {
+    if (fmI2c.phase === "ack") {
+      setData(!fmI2c.acknowledged);
+      return;
+    }
+    if (fmI2c.phase === "receive") {
+      setData(true);
+      return;
+    }
+    if (fmI2c.phase === "received") {
+      fmI2c.byteIndex++;
+      if (!fmI2c.acknowledged) fmI2c.direction = "ignore";
+    }
+    if (fmI2c.phase === "acked" || fmI2c.phase === "received") {
+      fmI2c.phase = "data";
+      fmI2c.bits = fmI2c.byte = 0;
+    }
+    if (fmI2c.direction === "read") {
+      if (fmI2c.address === 0x3A) {
+        const value = auxiliaryI2cRegisters[(fmI2c.register + fmI2c.byteIndex) & 255];
+        setData(((value >>> (7 - fmI2c.bits)) & 1) !== 0);
+        return;
+      }
+      const reg = fmRegisters[(10 + (fmI2c.byteIndex >> 1)) & 31];
+      const bit = (fmI2c.byteIndex & 1 ? 7 : 15) - fmI2c.bits;
+      setData(((reg >>> bit) & 1) !== 0);
+    } else {
+      setData(true);
+    }
+  }
+}
+
+// SCT3258 Intel-mode HPI on GPIOD (Sicomm SCT3258 datasheet, sections 9.4–9.5).
+const sctHpi = { lines: 0, bootCount: 0, output: [], input: [] };
+function resetSctHpi(port) {
+  sctHpi.bootCount = 0;
+  sctHpi.output.length = sctHpi.input.length = 0;
+  port.idr &= ~0x20; // HOBIB is low during reset and bootstrap.
+}
+function updateSctHpi(port) {
+  const lines = port.odr & 0x5C;
+  const old = sctHpi.lines;
+  if (lines === old) return;
+  sctHpi.lines = lines;
+  if ((lines & 0x40) && !(old & 0x40)) resetSctHpi(port);
+  if (lines & 0x04) return;
+  if ((lines & 0x08) && !(old & 0x08)) {
+    const byte = (port.odr >>> 8) & 255;
+    if (sctHpi.bootCount < 2048) {
+      if (++sctHpi.bootCount === 2048) {
+        // The stock host's receiver consumes framed SCT3258 fields after bootstrap.
+        sctHpi.output.push(0x84, 0xA9, 0x61, 0, 2, 0, 0x17, 0x01);
+      }
+    } else {
+      sctHpi.input.push(byte);
+      const frame = sctHpi.input;
+      if (frame.length >= 6) {
+        const length = (frame[3] << 8) | frame[4];
+        if (length > 294) frame.length = 0;
+        else if (frame.length === 6 + length + (length & 1)) {
+          // Control, DMR setup and codec-bypass writes receive a transport ACK.
+          if (length && frame[0] === 0x84 && frame[1] === 0xA9 && frame[2] === 0x61
+              && (frame[5] === 0 || frame[5] === 5 || frame[5] === 0x40)) {
+            sctHpi.output.push(0x84, 0xA9, 0x61, 0, 2, frame[5], frame[6], 0);
+          }
+          frame.length = 0;
+        }
+      }
+    }
+  }
+  if (!(lines & 0x10) && (old & 0x10)) {
+    port.idr = (port.idr & ~0xFF00) | ((sctHpi.output[0] ?? 0xFF) << 8);
+  } else if ((lines & 0x10) && !(old & 0x10)) {
+    sctHpi.output.shift();
+  }
+  if (sctHpi.bootCount < 2048 || sctHpi.output.length) port.idr &= ~0x20;
+  else port.idr |= 0x20;
+}
+
+function readAt1846(reg) {
+  if (reg === 0x7F) return at1846Page;
+  if (at1846Page) return at1846AgcRegs[reg];
+  // A programmed synthesizer reports lock in the ideal RF model.
+  if (reg === 0x0D) {
+    const tuned = (at1846Regs[0x29] | at1846Regs[0x2A]) !== 0;
+    return (at1846Regs[reg] & 0x7FFF) | (tuned ? 0x8000 : 0);
+  }
+  const rxEnabled = (at1846Regs[0x30] & 0x60) === 0x20;
+  const signal = rxEnabled ? Number(document.getElementById("slRssi").value) : 0;
+  // The slider represents a relative simulated input level.
+  const rssi = signal ? Math.round(25 + signal * 80 / 4095) : 0;
+  if (reg === 0x1B) return rssi << 8;
+  const carrier = rssi >= 40;
+  if (reg === 0x1C) return carrier ? 1 : 0;
+  // V4.00 treats the low nibble of 0x21 as a noise qualifier.
+  if (reg === 0x21) return (at1846Regs[reg] & ~0x0F) | (carrier ? 0 : 0x0F);
+  return at1846Regs[reg];
+}
+
+function writeAt1846(reg, value) {
+  if (reg === 0x7F) {
+    at1846Page = value & 1;
+    return;
+  }
+  (at1846Page ? at1846AgcRegs : at1846Regs)[reg] = value;
+}
+
+function onGpioChanged(portBase) {
+  if (portBase === 0x40011400) updateSctHpi(gpio[portBase]);
+  if (portBase === 0x40011800) updateKeypadCols();
+  const pb = gpio[0x40010C00].odr;
+  const pe = gpio[0x40011800].odr;
+
+  if (portBase === 0x40010C00) updateFmBus(gpio[portBase]);
+
+  // 1. ST7735S LCD: PB10=RS (0=CMD, 1=DATA), PB12=CS (active-low), PB13=WR (rising edge), PE7..PE14=Data
+  if (portBase === 0x40010C00) {
+    const cs = ((pb >> 12) & 1) ^ 1;
+    const wr = (pb >> 13) & 1;
+    const rs = (pb >> 10) & 1; // 0=CMD, 1=DATA
+    if (cs && wr && !lcdState.lastWr) {
+      const byteVal = (pe >> 7) & 0xFF;
+      if (rs === 0) {
+        lcdState.cmd = byteVal;
+        lcdState.params = [];
+        lcdState.hiByte = -1;
+        if (byteVal === 0x2C) { lcdState.cx = lcdState.x0; lcdState.cy = lcdState.y0; }
+      } else {
+        // The stock single-pixel routine sends only the 16-bit start address.
+        if (lcdState.cmd === 0x36) {
+          lcdState.madctl = byteVal;
+        } else if (lcdState.cmd === 0x2A) {
+          lcdState.params.push(byteVal);
+          if (lcdState.params.length === 2) {
+            lcdState.x0 = (lcdState.params[0] << 8) | lcdState.params[1];
+          } else if (lcdState.params.length === 4) {
+            lcdState.x1 = (lcdState.params[2] << 8) | lcdState.params[3];
+          }
+        } else if (lcdState.cmd === 0x2B) {
+          lcdState.params.push(byteVal);
+          if (lcdState.params.length === 2) {
+            lcdState.y0 = (lcdState.params[0] << 8) | lcdState.params[1];
+          } else if (lcdState.params.length === 4) {
+            lcdState.y1 = (lcdState.params[2] << 8) | lcdState.params[3];
+          }
+        } else if (lcdState.cmd === 0x2C) {
+          if (lcdState.hiByte < 0) {
+            lcdState.hiByte = byteVal;
+          } else {
+            const rgb565 = (lcdState.hiByte << 8) | byteVal;
+            lcdState.hiByte = -1;
+            // The panel is mounted sideways relative to its native 128×160 addressing.
+            const exchanged = (lcdState.madctl & 0x20) !== 0;
+            const x = exchanged ? lcdState.cx : lcdState.cy;
+            const y = exchanged ? lcdState.cy : lcdState.cx;
+            if (x < 160 && y < 128) {
+              const p = (y * 160 + x) * 4;
+              lcdImg.data[p]     = ((rgb565 >> 11) & 0x1F) * 255 / 31;
+              lcdImg.data[p + 1] = ((rgb565 >> 5)  & 0x3F) * 255 / 63;
+              lcdImg.data[p + 2] = (rgb565 & 0x1F) * 255 / 31;
+              lcdImg.data[p + 3] = 255;
+            }
+            lcdState.cx++;
+            if (lcdState.cx > lcdState.x1) {
+              lcdState.cx = lcdState.x0;
+              lcdState.cy++;
+              if (lcdState.cy > lcdState.y1) lcdState.cy = lcdState.y0;
+            }
+          }
+        }
+      }
+    }
+    lcdState.lastWr = wr;
+
+    // PB5 selects the AT1846S low; the MCU samples SDIO with PB3 high.
+    const selected = ((pb >> 5) & 1) === 0;
+    const clk = (pb >> 3) & 1;
+    if (selected && !atSpi.lastSelected) {
+      atSpi.bits = 0;
+      atSpi.shift = 0;
+      atSpi.isRead = false;
+    }
+    if (selected && clk && !atSpi.lastClk) {
+      if (atSpi.isRead) {
+        const bit = atSpi.bits < 24 && ((atSpi.outWord >>> (23 - atSpi.bits)) & 1);
+        if (bit) gpio[portBase].idr |= 0x10;
+        else gpio[portBase].idr &= ~0x10;
+      } else {
+        atSpi.shift = ((atSpi.shift << 1) | ((pb >> 4) & 1)) >>> 0;
+        if (atSpi.bits === 7) {
+          atSpi.isRead = (atSpi.shift & 0x80) !== 0;
+          atSpi.reg = atSpi.shift & 0x7F;
+          if (atSpi.isRead) atSpi.outWord = readAt1846(atSpi.reg);
+        } else if (atSpi.bits === 23) {
+          writeAt1846(atSpi.reg, atSpi.shift & 0xFFFF);
+        }
+      }
+      atSpi.bits++;
+    }
+    atSpi.lastSelected = selected;
+    atSpi.lastClk = clk;
+
+    // 3. SPI NAND: PB8=CS (active-low), PB14=SCK, PB15=MOSI, PA15=MISO
+    const ncs = ((pb >> 8) & 1) ^ 1;
+    const nclk = (pb >> 14) & 1;
+    const nmosi = (pb >> 15) & 1;
+    if (ncs && !nandSpi.lastCs) {
+      nandSpi.bits = 0; nandSpi.shift = 0; nandSpi.byteIdx = 0; nandSpi.cmd = 0; nandSpi.addr = 0; nandSpi.col = 0;
+      nandSpi.txCount = (nandSpi.txCount || 0) + 1;
+    } else if (ncs && nclk && !nandSpi.lastClk) {
+      const readStart = (nandSpi.cmd === 0x9F) ? ((nandSpi.txCount <= 2) ? 1 : 2)
+        : (nandSpi.cmd === 0x0F) ? 2
+        : (nandSpi.cmd === 0x03 || nandSpi.cmd === 0x0B || nandSpi.cmd === 0x3B) ? 4 : 9999;
+      const inReadPhase = (nandSpi.byteIdx >= readStart);
+      if (!inReadPhase) {
+        nandSpi.shift = ((nandSpi.shift << 1) | nmosi) & 0xFF;
+        nandSpi.bits++;
+        if (nandSpi.bits === 8) {
+          const b = nandSpi.shift;
+          if (nandSpi.byteIdx === 0) {
+            nandSpi.cmd = b;
+          } else if (nandSpi.cmd === 0x13 || nandSpi.cmd === 0x10 || nandSpi.cmd === 0xD8) {
+            nandSpi.addr = ((nandSpi.addr << 8) | b) >>> 0;
+            if (nandSpi.byteIdx === 3) {
+              if (nandSpi.cmd === 0x13) {
+                const pg = nandPages.get(nandSpi.addr);
+                if (pg) nandCache.set(pg); else nandCache.fill(0xFF);
+              } else if (nandSpi.cmd === 0x10) {
+                nandPages.set(nandSpi.addr, new Uint8Array(nandCache));
+              } else if (nandSpi.cmd === 0xD8) {
+                const blk = nandSpi.addr & ~0x3F;
+                for (let p = 0; p < 64; p++) nandPages.delete(blk + p);
+              }
+            }
+          } else if (nandSpi.cmd === 0x02 || nandSpi.cmd === 0x84 || nandSpi.cmd === 0x03 || nandSpi.cmd === 0x0B || nandSpi.cmd === 0x3B) {
+            if (nandSpi.byteIdx === 1 || nandSpi.byteIdx === 2) {
+              nandSpi.col = ((nandSpi.col << 8) | b) & 0xFFF;
+            } else if ((nandSpi.cmd === 0x02 || nandSpi.cmd === 0x84) && nandSpi.byteIdx >= 3) {
+              if (nandSpi.col < nandCache.length) nandCache[nandSpi.col++] = b;
+            }
+          }
+          nandSpi.byteIdx++; nandSpi.bits = 0; nandSpi.shift = 0;
+        }
+      }
+    } else if (ncs && !nclk && nandSpi.lastClk) {
+      const readStart = (nandSpi.cmd === 0x9F) ? ((nandSpi.txCount <= 2) ? 1 : 2)
+        : (nandSpi.cmd === 0x0F) ? 2
+        : (nandSpi.cmd === 0x03 || nandSpi.cmd === 0x0B || nandSpi.cmd === 0x3B) ? 4 : 9999;
+      if (nandSpi.byteIdx >= readStart) {
+        let bVal = 0xFF;
+        if (nandSpi.cmd === 0x9F) {
+          const idBytes = (nandSpi.txCount <= 2) ? [0xC8, 0xD2, 0x00] : [0x98, 0xCB, 0x00];
+          bVal = idBytes[(nandSpi.byteIdx - readStart) % 3] ?? 0xFF;
+        } else if (nandSpi.cmd === 0x0F) {
+          bVal = 0x00; // Status/Feature ready (OIP=0)
+        } else if (nandSpi.cmd === 0x03 || nandSpi.cmd === 0x0B || nandSpi.cmd === 0x3B) {
+          const idx = nandSpi.col + (nandSpi.byteIdx - readStart);
+          bVal = (idx < nandCache.length) ? nandCache[idx] : 0xFF;
+        }
+        if (nandSpi.cmd === 0x3B) {
+          const bHi = (bVal >> (7 - nandSpi.bits)) & 1;
+          const bLo = (bVal >> (6 - nandSpi.bits)) & 1;
+          if (bHi) gpio[0x40010800].idr |= (1 << 15); else gpio[0x40010800].idr &= ~(1 << 15);
+          if (bLo) gpio[0x40010C00].idr |= (1 << 15); else gpio[0x40010C00].idr &= ~(1 << 15);
+          nandSpi.bits += 2;
+        } else {
+          const bit = (bVal >> (7 - nandSpi.bits)) & 1;
+          if (bit) gpio[0x40010800].idr |= (1 << 15); else gpio[0x40010800].idr &= ~(1 << 15);
+          nandSpi.bits++;
+        }
+        if (nandSpi.bits >= 8) { nandSpi.byteIdx++; nandSpi.bits = 0; }
+      }
+    }
+    nandSpi.lastCs = ncs;
+    nandSpi.lastClk = nclk;
+  }
+}
+
+// ==================== BELLEK ERISIM ====================
+// ADC1 scan and circular DMA1 channel 1, as configured by stock V4.00.
+const adcRegs = new Uint32Array(19);
+const adcDma = new Uint32Array(4);
+const adcInputs = { 10: "slRxAudio", 11: "slBat", 12: "slPc2", 13: "slPc3" };
+function adcValue(channel) {
+  return adcInputs[channel] ? Number(document.getElementById(adcInputs[channel]).value) & 0xFFF : 0;
+}
+function sampleAdcDma() {
+  const config = adcDma[0];
+  if ((adcRegs[2] & 0x101) !== 0x101 || (config & 0x21) !== 0x21 || adcDma[2] !== 0x4001244C) return;
+  const transfers = Math.min(adcDma[1], ((adcRegs[11] >>> 20) & 15) + 1, 6);
+  const width = 1 << ((config >>> 10) & 3);
+  for (let i = 0; i < transfers; i++) {
+    const dest = adcDma[3] + ((config & 0x80) ? i * width : 0);
+    if (dest < SRAM_BASE || dest + width > SRAM_BASE + SRAM_SIZE) return;
+    const value = adcValue((adcRegs[13] >>> (i * 5)) & 31);
+    if (width === 1) memWrite8(dest, value);
+    else if (width === 2) memWrite16(dest, value);
+    else if (width === 4) memWrite32(dest, value);
+  }
+}
+
+function memRead32(addr) {
+  addr >>>= 0;
+  if (addr >= FLASH_BASE && addr + 3 < FLASH_END) {
+    const o = addr - FLASH_BASE;
+    if ((o & 3) === 0) return flash32[o >>> 2];
+    return (flash[o] | (flash[o+1]<<8) | (flash[o+2]<<16) | (flash[o+3]<<24)) >>> 0;
+  }
+  if (addr >= SRAM_BASE && addr + 3 < SRAM_END) {
+    const o = addr - SRAM_BASE;
+    if ((o & 3) === 0) return sram32[o >>> 2];
+    return (sram[o] | (sram[o+1]<<8) | (sram[o+2]<<16) | (sram[o+3]<<24)) >>> 0;
+  }
+  const gBase = addr & 0xFFFFFC00;
+  if (gpio[gBase]) {
+    const off = addr & 0x3FF;
+    if (off === 0x00) return gpio[gBase].crl;
+    if (off === 0x04) return gpio[gBase].crh;
+    if (off === 0x08) {
+      const inputs = gpio[gBase].idr;
+      if (activeKey && !keySampled) {
+        const [, port, pin] = keyMatrixMap[activeKey];
+        if (gBase === port && !(inputs & (1 << pin))) {
+          keySampled = true;
+          keyTransitionCycle = Math.min(keyTransitionCycle, cycles + 1250000);
+        }
+      }
+      return inputs;
+    }
+    if (off === 0x0C) return gpio[gBase].odr;
+    return 0;
+  }
+  if (addr >= 0x40010008 && addr <= 0x40010014) return afioExticr[(addr - 0x40010008) >>> 2];
+  if (addr >= 0x40010400 && addr <= 0x40010414) return extiRegs[(addr - 0x40010400) >>> 2];
+  if (addr === 0x40013438) return backlightDuty;
+  if (addr === 0x40021000) return 0x03030003; // RCC_CR (HSION|HSIRDY|HSEON|HSERDY|PLLON|PLLRDY)
+  if (addr === 0x40021004) return rccCfgr;
+  if (addr === 0x40021018) return rccApb2;
+  if (addr === 0x4002101C) return rccApb1;
+  if (addr === 0x40021020) return rtcClock | ((rtcClock & 1) << 1);
+  if (addr >= rtcBase && addr <= rtcBase + 0x24) return readRtc(addr - rtcBase);
+  if (addr >= backupBase && addr < backupBase + 0x100) return backupRegs[(addr - backupBase) >>> 2];
+  if (addr === 0x40007000) return rtcPower;
+  if (addr === 0x40021024) return 0x00000003; // RCC_CSR (LSION|LSIRDY)
+  const timer = timers.get(addr & 0xFFFFFC00);
+  if (timer) return timer.regs[(addr & 0x3FF) >>> 2] ?? 0;
+  if (addr >= 0xE000E100 && addr < 0xE000E10C) return nvicEnabled[(addr - 0xE000E100) >>> 2];
+  if (addr >= 0xE000E400 && addr < 0xE000E460) {
+    const i = addr - 0xE000E400;
+    return (irqPriority[i] | irqPriority[i+1] << 8 | irqPriority[i+2] << 16 | irqPriority[i+3] << 24) >>> 0;
+  }
+  if (addr === 0xE000ED04) return (pendingPendSv ? 0x10000000 : 0) | (pendingSysTick ? 0x04000000 : 0) | activeException;
+  if (addr === 0xE000ED08) return vectorTable;
+  if (addr === 0xE000ED20) return systemPriorities;
+  if (addr === 0xE000E010) { const c = sysTick.ctrl; sysTick.ctrl &= ~0x10000; return c; }
+  if (addr === 0xE000E014) return sysTick.load;
+  if (addr === 0xE000E018) return sysTick.val;
+  if (addr === 0x40004C00) return 0xC0; // UART SR: TXE|TC
+  if (addr >= gpsUartBase && addr <= gpsUartBase + 0x18) return readGpsUart((addr - gpsUartBase) >>> 2);
+  if (addr === 0x40012400) return 0x02; // ADC SR: EOC
+  if (addr === 0x4001244C) return adcValue(adcRegs[13] & 31);
+  if (addr >= 0x40012404 && addr < 0x4001244C) return adcRegs[(addr - 0x40012400) >>> 2];
+  if (addr >= 0x40020008 && addr <= 0x40020014) return adcDma[(addr - 0x40020008) >>> 2];
+  return 0;
+}
+
+function memRead16(addr) {
+  addr >>>= 0;
+  if (addr >= FLASH_BASE && addr + 1 < FLASH_END) {
+    const o = addr - FLASH_BASE;
+    if ((o & 1) === 0) return flash16[o >>> 1];
+    return (flash[o] | (flash[o + 1] << 8)) & 0xFFFF;
+  }
+  if (addr >= SRAM_BASE && addr + 1 < SRAM_END) {
+    const o = addr - SRAM_BASE;
+    if ((o & 1) === 0) return sram16[o >>> 1];
+    return (sram[o] | (sram[o + 1] << 8)) & 0xFFFF;
+  }
+  const w = memRead32(addr & ~3);
+  return (addr & 2) ? ((w >>> 16) & 0xFFFF) : (w & 0xFFFF);
+}
+function memRead8(addr) {
+  addr >>>= 0;
+  if (addr >= FLASH_BASE && addr < FLASH_END) return flash[addr - FLASH_BASE];
+  if (addr >= SRAM_BASE && addr < SRAM_END) return sram[addr - SRAM_BASE];
+  const w = memRead32(addr & ~3);
+  return (w >>> ((addr & 3) * 8)) & 0xFF;
+}
+
+function memWrite32(addr, val) {
+  addr >>>= 0; val >>>= 0;
+  if (addr >= SRAM_BASE && addr + 3 < SRAM_END) {
+    const o = addr - SRAM_BASE;
+    if ((o & 3) === 0) { sram32[o >>> 2] = val; return; }
+    sram[o] = val & 0xFF; sram[o+1] = (val>>8)&0xFF; sram[o+2] = (val>>16)&0xFF; sram[o+3] = (val>>24)&0xFF;
+    return;
+  }
+  const gBase = addr & 0xFFFFFC00;
+  if (gpio[gBase]) {
+    const off = addr & 0x3FF;
+    if (off === 0x00) gpio[gBase].crl = val;
+    else if (off === 0x04) gpio[gBase].crh = val;
+    else if (off === 0x0C) { gpio[gBase].odr = val & 0xFFFF; onGpioChanged(gBase); }
+    else if (off === 0x10) {
+      gpio[gBase].odr = (gpio[gBase].odr | (val & 0xFFFF)) & ~((val >>> 16) & 0xFFFF);
+      onGpioChanged(gBase);
+    } else if (off === 0x14) {
+      gpio[gBase].odr &= ~(val & 0xFFFF);
+      onGpioChanged(gBase);
+    }
+    return;
+  }
+  if (addr === 0x40013438) {
+    backlightConfigured = true;
+    backlightDuty = val & 0xFFFF;
+  }
+  else if (addr >= 0x40010008 && addr <= 0x40010014) afioExticr[(addr - 0x40010008) >>> 2] = val;
+  else if (addr === 0x40010414) extiRegs[5] &= ~val;
+  else if (addr >= 0x40010400 && addr < 0x40010414) extiRegs[(addr - 0x40010400) >>> 2] = val;
+  else if (addr === 0x40021004) rccCfgr = (val & ~12) | ((val & 3) << 2);
+  else if (addr === 0x40021018) rccApb2 = val;
+  else if (addr === 0x4002101C) rccApb1 = val;
+  else if (addr === 0x40007000) rtcPower = val;
+  else if (addr === 0x40021020) writeRtcClock(val);
+  // RCU_BDCTL RTCEN bit-band alias used by the firmware library.
+  else if (addr === 0x4242043C) writeRtcClock((rtcClock & ~0x8000) | ((val & 1) << 15));
+  else if (addr >= rtcBase && addr <= rtcBase + 0x24) writeRtc(addr - rtcBase, val);
+  else if (addr >= backupBase && addr < backupBase + 0x100) backupRegs[(addr - backupBase) >>> 2] = val;
+  else if (timers.has(addr & 0xFFFFFC00)) {
+    const timer = timers.get(addr & 0xFFFFFC00);
+    const reg = (addr & 0x3FF) >>> 2;
+    if (reg === 4) timer.regs[reg] &= val;
+    else if (reg === 5) { if (val & 1) timer.regs[4] |= 1; }
+    else timer.regs[reg] = val & 0xFFFF;
+    if (reg !== 4) scheduleTimer(timer);
+    refreshTimerDeadline();
+  }
+  else if (addr >= 0xE000E100 && addr < 0xE000E10C) nvicEnabled[(addr - 0xE000E100) >>> 2] |= val;
+  else if (addr >= 0xE000E180 && addr < 0xE000E18C) nvicEnabled[(addr - 0xE000E180) >>> 2] &= ~val;
+  else if (addr >= 0xE000E400 && addr < 0xE000E460) {
+    const i = addr - 0xE000E400;
+    for (let byte = 0; byte < 4; byte++) irqPriority[i+byte] = (val >>> (byte * 8)) & 255;
+  }
+  else if (addr === 0xE000ED04) {
+    if (val & 0x10000000) pendingPendSv = true;
+    if (val & 0x08000000) pendingPendSv = false;
+    if (val & 0x04000000) pendingSysTick = true;
+    if (val & 0x02000000) pendingSysTick = false;
+  }
+  else if (addr === 0xE000ED08) vectorTable = val & 0xFFFFFF80;
+  else if (addr === 0xE000ED20) systemPriorities = val >>> 0;
+  else if (addr === 0xE000E010) sysTick.ctrl = val;
+  else if (addr === 0xE000E014) sysTick.load = val & 0xFFFFFF;
+  else if (addr === 0xE000E018) sysTick.val = sysTick.load || 72000;
+  else if (addr >= 0x40012404 && addr < 0x4001244C) {
+    // Calibration completes immediately in the analog model.
+    adcRegs[(addr - 0x40012400) >>> 2] = addr === 0x40012408 ? val & ~0x0C : val;
+  }
+  else if (addr >= 0x40020008 && addr <= 0x40020014) adcDma[(addr - 0x40020008) >>> 2] = val;
+  else if (addr >= gpsUartBase + 8 && addr <= gpsUartBase + 0x18) {
+    gpsUart[(addr - gpsUartBase) >>> 2] = val;
+    if (addr === gpsUartBase + 0x0C && (val & 0x2004) !== 0x2004) resetGpsRx();
+  }
+  else if (addr === 0x40004C04) {
+    uart3Line.push((val & 0xFF).toString(16).padStart(2,"0").toUpperCase());
+    if ((val & 0xFF) === 0xEF || uart3Line.length >= 16) {
+      logBus("UART3 TX (SCT3258): " + uart3Line.join(" "));
+      uart3Line = [];
+    }
+  }
+}
+function memWrite16(addr, val) {
+  addr >>>= 0; val &= 0xFFFF;
+  // In the default stock profile keep the menu open until the user leaves.
+  // The firmware also uses this idle counter outside the menu.
+  if (stockBacklightProfile && addr === 0x20000CBE && R[15] === 0x08020864
+      && sram[0x0951] === 0x0D && val === 1) val = 2;
+  if (stockBacklightProfile && addr === 0x20000B38) {
+    // Stock V4.00's backlight counter. Base the default timeout on elapsed
+    // host time so heavy LCD traffic and browser speed cannot shorten it.
+    if (R[15] === 0x08068EE0 && val) {
+      backlightDeadline = performance.now() + backlightDelayMs;
+      val = backlightDelayMs / 10;
+    } else if (R[15] === 0x080208A6 && backlightDeadline) {
+      if (control === 0) {
+        backlightDeadline = performance.now() + backlightDelayMs;
+        val = backlightDelayMs / 10;
+      } else {
+        const remaining = backlightDeadline - performance.now();
+        val = remaining > 0 ? Math.max(2, Math.ceil(remaining / 10)) : 1;
+      }
+    } else if (!val) {
+      backlightDeadline = 0;
+    }
+  }
+  if (addr >= SRAM_BASE && addr + 1 < SRAM_END) {
+    const o = addr - SRAM_BASE;
+    if ((o & 1) === 0) { sram16[o >>> 1] = val; return; }
+    sram[o] = val & 0xFF; sram[o+1] = (val >> 8) & 0xFF; return;
+  }
+  memWrite32(addr & ~3, val);
+}
+function memWrite8(addr, val) {
+  addr >>>= 0; val &= 0xFF;
+  if (addr >= SRAM_BASE && addr < SRAM_BASE + SRAM_SIZE) { sram[addr - SRAM_BASE] = val; return; }
+  memWrite32(addr & ~3, val);
+}
+
+// ==================== THUMB-2 CPU EMULATORU ====================
+function setNZ(v) {
+  v >>>= 0;
+  xPSR = (xPSR & ~0xC0000000) | (v === 0 ? 0x40000000 : 0) | (v & 0x80000000);
+}
+function addWithFlags(a, b, cin = 0) {
+  const res = (a >>> 0) + (b >>> 0) + cin;
+  const r32 = res >>> 0;
+  const c = res > 0xFFFFFFFF ? 0x20000000 : 0;
+  const v = (~(a ^ b) & (a ^ r32) & 0x80000000) ? 0x10000000 : 0;
+  xPSR = (xPSR & ~0xF0000000) | (r32 === 0 ? 0x40000000 : 0) | (r32 & 0x80000000) | c | v;
+  return r32;
+}
+function subWithFlags(a, b) {
+  const a32 = a >>> 0, b32 = b >>> 0;
+  const r32 = (a32 - b32) >>> 0;
+  const c = a32 >= b32 ? 0x20000000 : 0;
+  const v = ((a32 ^ b32) & (a32 ^ r32) & 0x80000000) ? 0x10000000 : 0;
+  xPSR = (xPSR & ~0xF0000000) | (r32 === 0 ? 0x40000000 : 0) | (r32 & 0x80000000) | c | v;
+  return r32;
+}
+function checkCond(cond) {
+  const N = (xPSR >>> 31) & 1, Z = (xPSR >>> 30) & 1, C = (xPSR >>> 29) & 1, V = (xPSR >>> 28) & 1;
+  switch (cond & 0xF) {
+    case 0: return Z === 1; case 1: return Z === 0;
+    case 2: return C === 1; case 3: return C === 0;
+    case 4: return N === 1; case 5: return N === 0;
+    case 6: return V === 1; case 7: return V === 0;
+    case 8: return C === 1 && Z === 0; case 9: return C === 0 || Z === 1;
+    case 10: return N === V; case 11: return N !== V;
+    case 12: return Z === 0 && N === V; case 13: return Z === 1 || N !== V;
+    default: return true;
+  }
+}
+function thumbExpandImm(i, imm3, imm8) {
+  const imm12 = (i << 11) | (imm3 << 8) | imm8;
+  if ((imm12 & 0xC00) === 0) {
+    switch ((imm12 >> 8) & 3) {
+      case 0: return imm8;
+      case 1: return ((imm8 << 16) | imm8) >>> 0;
+      case 2: return ((imm8 << 24) | (imm8 << 8)) >>> 0;
+      case 3: return ((imm8 << 24) | (imm8 << 16) | (imm8 << 8) | imm8) >>> 0;
+    }
+  }
+  const rot = imm12 >>> 7;
+  const val = 0x80 | (imm8 & 0x7F);
+  return ((val >>> rot) | (val << (32 - rot))) >>> 0;
+}
+
+let msp = 0, psp = 0, control = 0, primask = 0, basepri = 0;
+let activeException = 0, pendingPendSv = false, pendingSysTick = false, systemPriorities = 0;
+let vectorTable = FLASH_BASE;
+
+// GD32 timer update events and NVIC delivery used by the stock boot and scheduler.
+const timerIrqs = new Map([[0x40000C00, 50], [0x40001000, 54], [0x40001400, 55]]);
+const timers = new Map(Array.from(timerIrqs, ([address, irq]) =>
+  [address, { irq, regs: new Uint32Array(20), deadline: Infinity }]));
+const nvicEnabled = new Uint32Array(3);
+const irqPriority = new Uint8Array(96);
+let timerDeadline = Infinity;
+let timersPending = false;
+
+function scheduleTimer(timer) {
+  const regs = timer.regs;
+  const period = Math.max(1, Math.ceil((regs[11] + 1) * (regs[10] + 1) / clocksPerStep));
+  timer.deadline = (regs[0] & 1) && (regs[3] & 1) ? cycles + period : Infinity;
+}
+function refreshTimerDeadline() {
+  timerDeadline = Infinity;
+  timersPending = false;
+  for (const timer of timers.values()) {
+    timerDeadline = Math.min(timerDeadline, timer.deadline);
+    timersPending ||= (timer.regs[4] & timer.regs[3] & 1) !== 0;
+  }
+}
+function updateTimers() {
+  for (const timer of timers.values()) {
+    if (cycles < timer.deadline) continue;
+    timer.regs[4] |= 1;
+    scheduleTimer(timer);
+  }
+  refreshTimerDeadline();
+}
+function timerInterrupt() {
+  let candidate = null;
+  for (const timer of timers.values()) {
+    const irq = timer.irq;
+    if (!(timer.regs[4] & timer.regs[3] & 1) || !(nvicEnabled[irq >>> 5] & (1 << (irq & 31)))) continue;
+    if (basepri && irqPriority[irq] >= basepri) continue;
+    if (candidate === null || irqPriority[irq] < irqPriority[candidate]) candidate = irq;
+  }
+  return candidate;
+}
+
+function readSpecialRegister(register) {
+  if (register === 8) return activeException || !(control & 2) ? R[13] : msp;
+  if (register === 9) return !activeException && (control & 2) !== 0 ? R[13] : psp;
+  if (register === 16) return primask;
+  if (register === 17 || register === 18) return basepri;
+  if (register === 20) return control;
+  if (register === 5) return activeException;
+  return xPSR >>> 0;
+}
+
+function writeSpecialRegister(register, value) {
+  if (register === 8) {
+    msp = value & ~3;
+    if (activeException || !(control & 2)) R[13] = msp;
+  } else if (register === 9) {
+    psp = value & ~3;
+    if (!activeException && (control & 2)) R[13] = psp;
+  } else if (register === 16) {
+    primask = value & 1;
+  } else if (register === 17 || (register === 18 && value && (!basepri || value < basepri))) {
+    basepri = value & 255;
+  } else if (register === 20 && !activeException) {
+    if ((control ^ value) & 2) {
+      if (control & 2) { psp = R[13]; R[13] = msp; }
+      else { msp = R[13]; R[13] = psp; }
+    }
+    control = value & 3;
+  }
+}
+
+function excReturn(returnCode) {
+  const usePsp = (returnCode & 4) !== 0;
+  const frame = usePsp ? psp : R[13];
+  if (usePsp) msp = R[13];
+  R[0] = memRead32(frame); R[1] = memRead32(frame+4);
+  R[2] = memRead32(frame+8); R[3] = memRead32(frame+12);
+  R[12] = memRead32(frame+16); R[14] = memRead32(frame+20); R[15] = memRead32(frame+24) & ~1;
+  const stackedPsr = memRead32(frame+28);
+  xPSR = stackedPsr & ~0x200;
+  itState = ((xPSR >>> 8) & 0xFC) | ((xPSR >>> 25) & 3);
+  R[13] = (frame + 32 + ((stackedPsr & 0x200) ? 4 : 0)) >>> 0;
+  if (usePsp) psp = R[13]; else msp = R[13];
+  control = (control & ~2) | (usePsp ? 2 : 0);
+  activeException = 0;
+  inIsr = false;
+}
+
+function triggerException(vecIdx) {
+  if (activeException) return;
+  const handler = memRead32(vectorTable + vecIdx * 4) & ~1;
+  if (handler < FLASH_BASE || handler >= FLASH_BASE + FLASH_SIZE) return;
+  const usePsp = (control & 2) !== 0;
+  const align = R[13] & 4;
+  const frame = (R[13] - 32 - align) >>> 0;
+  memWrite32(frame, R[0]); memWrite32(frame+4, R[1]);
+  memWrite32(frame+8, R[2]); memWrite32(frame+12, R[3]);
+  memWrite32(frame+16, R[12]); memWrite32(frame+20, R[14]); memWrite32(frame+24, R[15]);
+  const savedPsr = (xPSR & ~0x0600FC00) | ((itState & 0xFC) << 8)
+    | ((itState & 3) << 25) | (align ? 0x200 : 0);
+  memWrite32(frame+28, savedPsr);
+  if (usePsp) { psp = frame; R[13] = msp; }
+  else { msp = frame; R[13] = frame; }
+  inIsr = true;
+  activeException = vecIdx;
+  itState = 0;
+  R[14] = usePsp ? 0xFFFFFFFD : 0xFFFFFFF9;
+  R[15] = handler;
+}
+
+function cpuStep() {
+  if (backlightDeadline && (cycles & 0x7FF) === 0) {
+    if (control === 0 && backlightDuty > 0) backlightDeadline = performance.now() + backlightDelayMs;
+    else if (performance.now() >= backlightDeadline) {
+      backlightDeadline = 0;
+      memWrite16(0x20000B38, 1);
+    }
+  }
+  if (encoderQueue.length && cycles >= encoderNextStep && !(extiRegs[5] & 0x100)) stepEncoder();
+  if ((cycles & 0x7FF) === 0) {
+    sampleAdcDma();
+    stepGpsRx();
+    if (rtcInterruptMask) updateRtc(performance.now());
+  }
+  if ((activeKey || keyQueue.length) && cycles >= keyTransitionCycle) {
+    if (activeKey) {
+      activeKey = null;
+      keyTransitionCycle = cycles + 1800000;
+    } else {
+      activeKey = keyQueue.shift();
+      keySampled = false;
+      keyTransitionCycle = cycles + 10000000;
+    }
+    updateKeypadCols();
+  }
+  if (sysTick.ctrl & 1) {
+    sysTick.val -= sysTick.ctrl & 4 ? clocksPerStep : clocksPerStep / 8;
+    if (sysTick.val <= 0) {
+      sysTick.val = sysTick.load || 72000;
+      sysTick.ctrl |= 0x10000;
+      if (sysTick.ctrl & 2) pendingSysTick = true;
+    }
+  }
+  if (cycles >= timerDeadline) updateTimers();
+  if (!activeException && !primask) {
+    let timerIrq = timersPending ? timerInterrupt() : null;
+    const rtcIrq = 3;
+    if ((rtcControl & rtcInterruptMask & 7) && (nvicEnabled[0] & (1 << rtcIrq))
+        && (!basepri || irqPriority[rtcIrq] < basepri)
+        && (timerIrq === null || irqPriority[rtcIrq] <= irqPriority[timerIrq])) timerIrq = rtcIrq;
+    if (gpsByte >= 0 && (gpsUart[3] & 0x20)
+        && (nvicEnabled[gpsIrq >>> 5] & (1 << (gpsIrq & 31)))
+        && (!basepri || irqPriority[gpsIrq] < basepri)
+        && (timerIrq === null || irqPriority[gpsIrq] < irqPriority[timerIrq])) timerIrq = gpsIrq;
+    const encoderIrq = 23; // EXTI9_5
+    const encoderPending = (extiRegs[0] & extiRegs[5] & 0x100) && (nvicEnabled[0] & (1 << encoderIrq))
+      && (!basepri || irqPriority[encoderIrq] < basepri);
+    if (encoderPending && (timerIrq === null || irqPriority[encoderIrq] <= irqPriority[timerIrq])) {
+      triggerException(16 + encoderIrq);
+    } else if (timerIrq !== null) triggerException(16 + timerIrq);
+  }
+  if (!activeException && !primask) {
+    const pendPriority = (systemPriorities >>> 16) & 255;
+    const tickPriority = systemPriorities >>> 24;
+    const tickReady = pendingSysTick && (!basepri || tickPriority < basepri);
+    if (pendingPendSv && (!basepri || pendPriority < basepri) && (!tickReady || pendPriority <= tickPriority)) {
+      pendingPendSv = false;
+      triggerException(14);
+    } else if (tickReady) {
+      pendingSysTick = false;
+      triggerException(15);
+    }
+  }
+  const pc = R[15];
+  const hw1 = (pc >= FLASH_BASE && pc < FLASH_END && (pc & 1) === 0) ? flash16[(pc - FLASH_BASE) >>> 1] : memRead16(pc);
+  cycles++;
+
+  // IT block execution check (ARMv7-M ITAdvance)
+  let exec = true;
+  if (itState !== 0) {
+    exec = checkCond(itState >> 4);
+    itState = (itState & 0x07) ? ((itState & 0xE0) | ((itState << 1) & 0x1F)) : 0;
+  }
+
+  // 32-bit Thumb-2?
+  if ((hw1 & 0xE000) === 0xE000 && (hw1 & 0x1800) !== 0) {
+    const pc2 = (pc + 2) >>> 0;
+    const hw2 = (pc2 >= FLASH_BASE && pc2 < FLASH_END && (pc2 & 1) === 0) ? flash16[(pc2 - FLASH_BASE) >>> 1] : memRead16(pc2);
+    R[15] = (pc + 4) >>> 0;
+    if (!exec) return;
+
+    if (hw1 === 0xF3EF && (hw2 & 0xF000) === 0x8000) { // MRS
+      R[(hw2 >> 8) & 15] = readSpecialRegister(hw2 & 255);
+      return;
+    }
+    if ((hw1 & 0xFFF0) === 0xF380 && (hw2 & 0xFF00) === 0x8800) { // MSR
+      writeSpecialRegister(hw2 & 255, R[hw1 & 15]);
+      return;
+    }
+    if (hw1 === 0xF3BF && (hw2 & 0xFF00) === 0x8F00) return; // Barriers
+
+    // BL / B.W
+    if ((hw1 & 0xF800) === 0xF000 && (hw2 & 0x8000) !== 0) {
+      const S = (hw1 >> 10) & 1, J1 = (hw2 >> 13) & 1, J2 = (hw2 >> 11) & 1;
+      if ((hw2 & 0xD000) === 0xD000) { // BL
+        const I1 = 1 ^ (J1 ^ S), I2 = 1 ^ (J2 ^ S);
+        let off = (S << 24) | (I1 << 23) | (I2 << 22) | ((hw1 & 0x3FF) << 12) | ((hw2 & 0x7FF) << 1);
+        if (S) off |= 0xFE000000;
+        R[14] = (R[15] | 1) >>> 0;
+        R[15] = (R[15] + off) >>> 0;
+        return;
+      }
+      if ((hw2 & 0xD000) === 0x9000) { // B.W uncond
+        const I1 = 1 ^ (J1 ^ S), I2 = 1 ^ (J2 ^ S);
+        let off = (S << 24) | (I1 << 23) | (I2 << 22) | ((hw1 & 0x3FF) << 12) | ((hw2 & 0x7FF) << 1);
+        if (S) off |= 0xFE000000;
+        R[15] = (R[15] + off) >>> 0;
+        return;
+      }
+      if ((hw2 & 0xD000) === 0x8000) { // B<cond>.W
+        const cond = (hw1 >> 6) & 0xF;
+        if (checkCond(cond)) {
+          let off = (S << 20) | (J2 << 19) | (J1 << 18) | ((hw1 & 0x3F) << 12) | ((hw2 & 0x7FF) << 1);
+          if (S) off |= 0xFFE00000;
+          R[15] = (R[15] + off) >>> 0;
+        }
+        return;
+      }
+    }
+
+    // ADDW / SUBW, including ADR.W with an aligned PC.
+    const wideAddSub = hw1 & 0xFBF0;
+    if (wideAddSub === 0xF200 || wideAddSub === 0xF2A0) {
+      const rn = hw1 & 15, rd = (hw2 >> 8) & 15;
+      const imm = ((hw1 & 0x0400) << 1) | ((hw2 & 0x7000) >> 4) | (hw2 & 255);
+      const base = rn === 15 ? ((pc + 4) & ~3) : R[rn];
+      R[rd] = (wideAddSub === 0xF200 ? base + imm : base - imm) >>> 0;
+      return;
+    }
+
+    // Register-controlled LSL, LSR, ASR and ROR.
+    if ((hw1 & 0xFF80) === 0xFA00 && (hw2 & 0xF0F0) === 0xF000) {
+      const value = R[hw1 & 15], amount = R[hw2 & 15] & 255;
+      const rd = (hw2 >> 8) & 15, type = (hw1 >> 5) & 3;
+      let result = value, carry = (xPSR >>> 29) & 1;
+      if (amount !== 0) {
+        if (type === 0) {
+          result = amount < 32 ? value << amount : 0;
+          carry = amount <= 32 ? (value >>> (32 - amount)) & 1 : 0;
+        } else if (type === 1) {
+          result = amount < 32 ? value >>> amount : 0;
+          carry = amount <= 32 ? (value >>> (amount - 1)) & 1 : 0;
+        } else if (type === 2) {
+          result = value >> Math.min(amount, 31);
+          carry = (value >>> Math.min(amount - 1, 31)) & 1;
+        } else {
+          const rotation = amount & 31;
+          result = (value >>> rotation) | (value << (32 - rotation));
+          carry = result >>> 31;
+        }
+      }
+      R[rd] = result >>> 0;
+      if (hw1 & 0x10) {
+        setNZ(R[rd]);
+        xPSR = (xPSR & ~0x20000000) | (carry << 29);
+      }
+      return;
+    }
+
+    // SXTH.W, UXTH.W, SXTB.W and UXTB.W, optionally with byte rotation.
+    const extend = hw1 & 0xFFFF;
+    if ([0xFA0F, 0xFA1F, 0xFA4F, 0xFA5F].includes(extend)
+        && (hw2 & 0xF0C0) === 0xF080) {
+      const value = R[hw2 & 15], rotation = ((hw2 >> 4) & 3) * 8;
+      const rotated = (value >>> rotation) | (value << (32 - rotation));
+      const shift = (extend & 0x40) ? 24 : 16;
+      R[(hw2 >> 8) & 15] = (extend & 0x10)
+        ? (rotated << shift) >>> shift
+        : ((rotated << shift) >> shift) >>> 0;
+      return;
+    }
+
+    if ((hw1 & 0xFFF0) === 0xFAB0 && (hw2 & 0xF0F0) === 0xF080) {
+      R[(hw2 >> 8) & 15] = Math.clz32(R[hw2 & 15]);
+      return;
+    }
+
+    // LDRD / STRD immediate.
+    if ((hw1 & 0xFE40) === 0xE840 && (hw1 & 0x0120) !== 0) {
+      const rn = hw1 & 15, rt = hw2 >>> 12, rt2 = (hw2 >>> 8) & 15;
+      const base = rn === 15 ? ((pc + 4) & ~3) : R[rn];
+      const offset = (hw2 & 255) * ((hw1 & 0x80) ? 4 : -4);
+      const adjusted = (base + offset) >>> 0;
+      const address = (hw1 & 0x100) ? adjusted : base;
+      if (hw1 & 0x10) {
+        R[rt] = memRead32(address);
+        R[rt2] = memRead32(address + 4);
+      } else {
+        memWrite32(address, R[rt]);
+        memWrite32(address + 4, R[rt2]);
+      }
+      if (hw1 & 0x20) R[rn] = adjusted;
+      return;
+    }
+
+    // Increment-after LDM / STM with optional base writeback.
+    if ((hw1 & 0xFFC0) === 0xE880) {
+      const rn = hw1 & 15, load = (hw1 & 0x10) !== 0;
+      let address = R[rn];
+      for (let reg = 0; reg < 16; reg++) {
+        if (!(hw2 & (1 << reg))) continue;
+        if (load) R[reg] = memRead32(address);
+        else memWrite32(address, R[reg]);
+        address = (address + 4) >>> 0;
+      }
+      if (hw1 & 0x20) R[rn] = address;
+      if (load && (hw2 & 0x8000)) R[15] &= ~1;
+      return;
+    }
+
+    // LDRSB / LDRSH immediate.
+    if ((hw1 & 0xFFD0) === 0xF990) {
+      const rn = hw1 & 15, rt = hw2 >>> 12;
+      const base = rn === 15 ? ((pc + 4) & ~3) : R[rn];
+      const address = (base + (hw2 & 0xFFF)) >>> 0;
+      const shift = hw1 & 0x20 ? 16 : 24;
+      const value = shift === 16 ? memRead16(address) : memRead8(address);
+      R[rt] = ((value << shift) >> shift) >>> 0;
+      return;
+    }
+
+    // MOVW / MOVT
+    if ((hw1 & 0xFBF0) === 0xF240 || (hw1 & 0xFBF0) === 0xF2C0) {
+      const rd = (hw2 >> 8) & 0xF;
+      const imm16 = ((hw1 & 0xF) << 12) | (((hw1 >> 10) & 1) << 11) | (((hw2 >> 12) & 7) << 8) | (hw2 & 0xFF);
+      if ((hw1 & 0xFBF0) === 0xF240) R[rd] = imm16 >>> 0;
+      else R[rd] = ((R[rd] & 0xFFFF) | (imm16 << 16)) >>> 0;
+      return;
+    }
+
+    // UBFX / SBFX / BFI / BFC
+    if ((hw1 & 0xFFF0) === 0xF3C0 || (hw1 & 0xFFF0) === 0xF340 || (hw1 & 0xFFF0) === 0xF360) {
+      const rn = hw1 & 0xF, rd = (hw2 >> 8) & 0xF;
+      const lsb = (((hw2 >> 12) & 7) << 2) | ((hw2 >> 6) & 3);
+      if ((hw1 & 0xFFF0) === 0xF360) { // BFI / BFC
+        const msb = hw2 & 0x1F, w = msb - lsb + 1;
+        if (w > 0) {
+          const m = w >= 32 ? 0xFFFFFFFF : ((1 << w) - 1) >>> 0;
+          const src = (rn === 15) ? 0 : (R[rn] & m);
+          R[rd] = ((R[rd] & ~(m << lsb)) | (src << lsb)) >>> 0;
+        }
+      } else { // UBFX / SBFX
+        const w = (hw2 & 0x1F) + 1;
+        const m = w >= 32 ? 0xFFFFFFFF : ((1 << w) - 1) >>> 0;
+        let v = (R[rn] >>> lsb) & m;
+        if ((hw1 & 0xFFF0) === 0xF340 && w < 32 && (v & (1 << (w - 1)))) v |= (~m) >>> 0;
+        R[rd] = v >>> 0;
+      }
+      return;
+    }
+
+    // Data processing (modified immediate): 11110 i 0 op S Rn | 0 imm3 Rd imm8
+    if ((hw1 & 0xFA00) === 0xF000 && (hw2 & 0x8000) === 0) {
+      const i = (hw1 >> 10) & 1, op = (hw1 >> 5) & 0xF, S = (hw1 >> 4) & 1, rn = hw1 & 0xF;
+      const imm3 = (hw2 >> 12) & 7, rd = (hw2 >> 8) & 0xF, imm8 = hw2 & 0xFF;
+      const imm = thumbExpandImm(i, imm3, imm8);
+      if (op === 0) { const v = (R[rn] & imm) >>> 0; if (rd !== 15) R[rd] = v; if (S) setNZ(v); }
+      else if (op === 1) { const v = (R[rn] & ~imm) >>> 0; R[rd] = v; if (S) setNZ(v); }
+      else if (op === 2) { const v = rn === 15 ? imm : (R[rn] | imm) >>> 0; R[rd] = v; if (S) setNZ(v); }
+      else if (op === 3) { const v = rn === 15 ? (~imm >>> 0) : (R[rn] | ~imm) >>> 0; R[rd] = v; if (S) setNZ(v); }
+      else if (op === 4) { const v = (R[rn] ^ imm) >>> 0; if (rd !== 15) R[rd] = v; if (S) setNZ(v); }
+      else if (op === 8) { const v = S ? addWithFlags(R[rn], imm) : (R[rn] + imm) >>> 0; if (rd !== 15) R[rd] = v; }
+      else if (op === 13) { const v = S ? subWithFlags(R[rn], imm) : (R[rn] - imm) >>> 0; if (rd !== 15) R[rd] = v; }
+      else if (op === 14) { const v = S ? subWithFlags(imm, R[rn]) : (imm - R[rn]) >>> 0; if (rd !== 15) R[rd] = v; }
+      return;
+    }
+
+    // Data processing (shifted register): 11101 01 op S Rn | 0 imm3 Rd imm2 type Rm
+    if ((hw1 & 0xFE00) === 0xEA00) {
+      const op = (hw1 >> 5) & 0xF, S = (hw1 >> 4) & 1, rn = hw1 & 0xF;
+      const imm3 = (hw2 >> 12) & 7, rd = (hw2 >> 8) & 0xF, imm2 = (hw2 >> 6) & 3, type = (hw2 >> 4) & 3, rm = hw2 & 0xF;
+      const sh = (imm3 << 2) | imm2;
+      let m = R[rm];
+      if (sh > 0) {
+        if (type === 0) m = (m << sh) >>> 0;
+        else if (type === 1) m = m >>> sh;
+        else if (type === 2) m = ((m | 0) >> sh) >>> 0;
+        else m = ((m >>> sh) | (m << (32 - sh))) >>> 0;
+      } else if (type === 3) {
+        m = ((((xPSR >>> 29) & 1) << 31) | (m >>> 1)) >>> 0;
+      }
+      if (op === 0) { const v = (R[rn] & m) >>> 0; if (rd !== 15) R[rd] = v; if (S) setNZ(v); }
+      else if (op === 1) { const v = (R[rn] & ~m) >>> 0; R[rd] = v; if (S) setNZ(v); }
+      else if (op === 2) { const v = rn === 15 ? m : (R[rn] | m) >>> 0; R[rd] = v; if (S) setNZ(v); }
+      else if (op === 3) { const v = rn === 15 ? (~m >>> 0) : (R[rn] | ~m) >>> 0; R[rd] = v; if (S) setNZ(v); }
+      else if (op === 4) { const v = (R[rn] ^ m) >>> 0; if (rd !== 15) R[rd] = v; if (S) setNZ(v); }
+      else if (op === 8) { const v = S ? addWithFlags(R[rn], m) : (R[rn] + m) >>> 0; if (rd !== 15) R[rd] = v; }
+      else if (op === 13) { const v = S ? subWithFlags(R[rn], m) : (R[rn] - m) >>> 0; if (rd !== 15) R[rd] = v; }
+      else if (op === 14) { const v = S ? subWithFlags(m, R[rn]) : (m - R[rn]) >>> 0; if (rd !== 15) R[rd] = v; }
+      return;
+    }
+
+    // LDR.W / STR.W / LDRH.W / STRH.W / LDRB.W / STRB.W (imm12)
+    if ((hw1 & 0xFF00) === 0xF800) {
+      const rn = hw1 & 0xF, rt = (hw2 >> 12) & 0xF, imm12 = hw2 & 0xFFF;
+      const U = (hw1 >> 7) & 1, sz = (hw1 >> 5) & 3, L = (hw1 >> 4) & 1;
+      const base = rn === 15 ? ((pc + 4) & ~3) : R[rn];
+      if (U) {
+        const addr = (base + imm12) >>> 0;
+        if (L) {
+          if (sz === 0) R[rt] = memRead8(addr);
+          else if (sz === 1) R[rt] = memRead16(addr);
+          else { R[rt] = memRead32(addr); if (rt === 15) R[15] &= ~1; }
+        } else {
+          if (sz === 0) memWrite8(addr, R[rt]);
+          else if (sz === 1) memWrite16(addr, R[rt]);
+          else memWrite32(addr, R[rt]);
+        }
+        return;
+      } else if ((hw2 & 0x0800) !== 0) { // imm8 with P, U, W (pre/post-index)
+        const P = (hw2 >> 10) & 1, U2 = (hw2 >> 9) & 1, W = (hw2 >> 8) & 1, imm8 = hw2 & 0xFF;
+        const off = U2 ? imm8 : -imm8;
+        const addr = P ? ((base + off) >>> 0) : (base >>> 0);
+        if (L) {
+          if (sz === 0) R[rt] = memRead8(addr);
+          else if (sz === 1) R[rt] = memRead16(addr);
+          else { R[rt] = memRead32(addr); if (rt === 15) R[15] &= ~1; }
+        } else {
+          if (sz === 0) memWrite8(addr, R[rt]);
+          else if (sz === 1) memWrite16(addr, R[rt]);
+          else memWrite32(addr, R[rt]);
+        }
+        if (W) R[rn] = (base + off) >>> 0;
+        return;
+      } else if ((hw2 & 0x0FC0) === 0) { // Register offset [Rn, Rm, LSL #imm2]
+        const rm = hw2 & 0xF, sh = (hw2 >> 4) & 3;
+        const addr = (base + ((R[rm] << sh) >>> 0)) >>> 0;
+        if (L) {
+          if (sz === 0) R[rt] = memRead8(addr);
+          else if (sz === 1) R[rt] = memRead16(addr);
+          else { R[rt] = memRead32(addr); if (rt === 15) R[15] &= ~1; }
+        } else {
+          if (sz === 0) memWrite8(addr, R[rt]);
+          else if (sz === 1) memWrite16(addr, R[rt]);
+          else memWrite32(addr, R[rt]);
+        }
+        return;
+      }
+    }
+
+    // Divide, multiply/accumulate and long multiply.
+    if ((hw1 & 0xFF00) === 0xFB00) {
+      const op1 = (hw1 >> 4) & 0xF, rn = hw1 & 0xF, rd = (hw2 >> 8) & 0xF, rm = hw2 & 0xF, ra = (hw2 >> 12) & 0xF;
+      if (op1 === 0 && (hw2 & 0xF0) === 0) {
+        const prod = Math.imul(R[rn], R[rm]);
+        R[rd] = (ra === 15 ? prod : (prod + R[ra])) >>> 0;
+      } else if (op1 === 0 && (hw2 & 0xF0) === 0x10) { // MLS
+        R[rd] = (R[ra] - Math.imul(R[rn], R[rm])) >>> 0;
+      } else if ([8, 10, 12, 14].includes(op1) && (hw2 & 0xF0) === 0) {
+        // SMULL, UMULL, SMLAL and UMLAL.
+        const signed = !(op1 & 2);
+        const a = BigInt(signed ? R[rn] | 0 : R[rn]);
+        const b = BigInt(signed ? R[rm] | 0 : R[rm]);
+        const accumulator = op1 >= 12 ? (BigInt(R[rd]) << 32n) | BigInt(R[ra]) : 0n;
+        const result = BigInt.asUintN(64, a * b + accumulator);
+        R[ra] = Number(result & 0xFFFFFFFFn);
+        R[rd] = Number(result >> 32n);
+      } else if (op1 === 11) {
+        R[rd] = R[rm] ? ((R[rn] >>> 0) / (R[rm] >>> 0)) >>> 0 : 0;
+      } else if (op1 === 9) {
+        R[rd] = R[rm] ? ((R[rn] | 0) / (R[rm] | 0)) >>> 0 : 0;
+      }
+      return;
+    }
+
+    // TBB / TBH: 11101 00 0 1 1 0 1 Rn | 1111 0000 000 H Rm
+    if ((hw1 & 0xFFF0) === 0xE8D0 && (hw2 & 0xFFE0) === 0xF000) {
+      const rn = hw1 & 0xF, H = (hw2 >> 4) & 1, rm = hw2 & 0xF;
+      const base = rn === 15 ? R[15] : R[rn];
+      const off = H ? (memRead16((base + (R[rm] << 1)) >>> 0) << 1) : (memRead8((base + R[rm]) >>> 0) << 1);
+      R[15] = (R[15] + off) >>> 0;
+      return;
+    }
+
+    // PUSH.W / POP.W
+    if (hw1 === 0xE92D) { // PUSH.W
+      for (let i = 15; i >= 0; i--) if ((hw2 >> i) & 1) { R[13] = (R[13] - 4) >>> 0; memWrite32(R[13], R[i]); }
+      return;
+    }
+    if (hw1 === 0xE8BD) { // POP.W
+      for (let i = 0; i < 16; i++) if ((hw2 >> i) & 1) {
+        const v = memRead32(R[13]); R[13] = (R[13] + 4) >>> 0;
+        if (i === 15) { if ((v >>> 28) === 0xF) excReturn(v); else R[15] = v & ~1; } else R[i] = v;
+      }
+      return;
+    }
+    return;
+  }
+
+  // 16-bit Thumb-1
+  R[15] = (pc + 2) >>> 0;
+  if (!exec) return;
+
+  if ((hw1 & 0xFFEF) === 0xB662) { // CPSIE / CPSID i
+    primask = (hw1 >> 4) & 1;
+    return;
+  }
+  if ((hw1 & 0xFF00) === 0xDF00) { triggerException(11); return; } // SVC
+
+  const top3 = (hw1 >> 13) & 7;
+  if (top3 === 0) { // Shift / Add / Sub
+    const op = (hw1 >> 11) & 3, rd = hw1 & 7, rm = (hw1 >> 3) & 7;
+    if (op === 0) { const imm = (hw1 >> 6) & 0x1F; R[rd] = (R[rm] << imm) >>> 0; setNZ(R[rd]); }
+    else if (op === 1) { const imm = ((hw1 >> 6) & 0x1F) || 32; R[rd] = imm === 32 ? 0 : (R[rm] >>> imm); setNZ(R[rd]); }
+    else if (op === 2) { const imm = ((hw1 >> 6) & 0x1F) || 32; R[rd] = ((R[rm] | 0) >> (imm === 32 ? 31 : imm)) >>> 0; setNZ(R[rd]); }
+    else {
+      const subop = (hw1 >> 9) & 3, rn = (hw1 >> 3) & 7, rk = (hw1 >> 6) & 7;
+      if (subop === 0) R[rd] = addWithFlags(R[rn], R[rk]);
+      else if (subop === 1) R[rd] = subWithFlags(R[rn], R[rk]);
+      else if (subop === 2) R[rd] = addWithFlags(R[rn], rk);
+      else R[rd] = subWithFlags(R[rn], rk);
+    }
+  } else if (top3 === 1) { // MOV/CMP/ADD/SUB imm8
+    const op = (hw1 >> 11) & 3, rd = (hw1 >> 8) & 7, imm = hw1 & 0xFF;
+    if (op === 0) { R[rd] = imm; setNZ(imm); }
+    else if (op === 1) subWithFlags(R[rd], imm);
+    else if (op === 2) R[rd] = addWithFlags(R[rd], imm);
+    else R[rd] = subWithFlags(R[rd], imm);
+  } else if ((hw1 & 0xFC00) === 0x4000) { // Data proc
+    const op = (hw1 >> 6) & 0xF, rm = (hw1 >> 3) & 7, rd = hw1 & 7;
+    if (op === 0) { R[rd] = (R[rd] & R[rm]) >>> 0; setNZ(R[rd]); }
+    else if (op === 1) { R[rd] = (R[rd] ^ R[rm]) >>> 0; setNZ(R[rd]); }
+    else if (op === 2) { const s = R[rm] & 0xFF; R[rd] = s >= 32 ? 0 : (R[rd] << s) >>> 0; setNZ(R[rd]); }
+    else if (op === 3) { const s = R[rm] & 0xFF; R[rd] = s >= 32 ? 0 : (R[rd] >>> s); setNZ(R[rd]); }
+    else if (op === 4) { const s = R[rm] & 0xFF; if (s > 0) { const c = s >= 32 ? ((R[rd] >>> 31) & 1) : ((R[rd] >>> (s - 1)) & 1); xPSR = (xPSR & ~0x20000000) | (c << 29); } R[rd] = s >= 32 ? ((R[rd] & 0x80000000) ? 0xFFFFFFFF : 0) : (((R[rd] | 0) >> s) >>> 0); setNZ(R[rd]); }
+    else if (op === 5) { R[rd] = addWithFlags(R[rd], R[rm], (xPSR >>> 29) & 1); }
+    else if (op === 6) { R[rd] = addWithFlags(R[rd], (~R[rm]) >>> 0, (xPSR >>> 29) & 1); }
+    else if (op === 7) { const s = R[rm] & 0xFF; if (s > 0) { const rot = s & 31; if (rot) R[rd] = ((R[rd] >>> rot) | (R[rd] << (32 - rot))) >>> 0; xPSR = (xPSR & ~0x20000000) | (((R[rd] >>> 31) & 1) << 29); } setNZ(R[rd]); }
+    else if (op === 8) { setNZ((R[rd] & R[rm]) >>> 0); }
+    else if (op === 9) { R[rd] = subWithFlags(0, R[rm]); }
+    else if (op === 10) subWithFlags(R[rd], R[rm]);
+    else if (op === 11) addWithFlags(R[rd], R[rm]);
+    else if (op === 12) { R[rd] = (R[rd] | R[rm]) >>> 0; setNZ(R[rd]); }
+    else if (op === 13) { R[rd] = Math.imul(R[rd], R[rm]) >>> 0; setNZ(R[rd]); }
+    else if (op === 14) { R[rd] = (R[rd] & ~R[rm]) >>> 0; setNZ(R[rd]); }
+    else if (op === 15) { R[rd] = (~R[rm]) >>> 0; setNZ(R[rd]); }
+  } else if ((hw1 & 0xFC00) === 0x4400) { // Special data / BX / BLX
+    const op = (hw1 >> 8) & 3, dn = (hw1 >> 7) & 1, rm = (hw1 >> 3) & 0xF, rd = (dn << 3) | (hw1 & 7);
+    const vm = rm === 15 ? (pc + 4) : R[rm];
+    if (op === 0) { R[rd] = (R[rd] + vm) >>> 0; if (rd === 15) R[15] &= ~1; }
+    else if (op === 1) subWithFlags(R[rd], vm);
+    else if (op === 2) { R[rd] = vm >>> 0; if (rd === 15) R[15] &= ~1; }
+    else {
+      if ((hw1 >> 7) & 1) R[14] = (R[15] | 1) >>> 0;
+      if ((vm >>> 28) === 0xF) excReturn(vm); else R[15] = vm & ~1;
+    }
+  } else if ((hw1 & 0xF800) === 0x4800) { // LDR Rt, [PC, #imm]
+    const rt = (hw1 >> 8) & 7, imm = (hw1 & 0xFF) << 2;
+    R[rt] = memRead32((((pc + 4) & ~3) + imm) >>> 0);
+  } else if ((hw1 & 0xF000) === 0x5000) { // LDR/STR reg
+    const op = (hw1 >> 9) & 7, rm = (hw1 >> 6) & 7, rn = (hw1 >> 3) & 7, rt = hw1 & 7;
+    const addr = (R[rn] + R[rm]) >>> 0;
+    if (op === 0) memWrite32(addr, R[rt]);
+    else if (op === 1) memWrite16(addr, R[rt]);
+    else if (op === 2) memWrite8(addr, R[rt]);
+    else if (op === 3) R[rt] = ((memRead8(addr) << 24) >> 24) >>> 0;
+    else if (op === 4) R[rt] = memRead32(addr);
+    else if (op === 5) R[rt] = memRead16(addr);
+    else if (op === 6) R[rt] = memRead8(addr);
+    else if (op === 7) R[rt] = ((memRead16(addr) << 16) >> 16) >>> 0;
+  } else if (top3 === 3) { // LDR/STR/LDRB/STRB imm5
+    const B = (hw1 >> 12) & 1, L = (hw1 >> 11) & 1, imm = (hw1 >> 6) & 0x1F, rn = (hw1 >> 3) & 7, rt = hw1 & 7;
+    const addr = (R[rn] + (B ? imm : imm << 2)) >>> 0;
+    if (L) R[rt] = B ? memRead8(addr) : memRead32(addr);
+    else if (B) memWrite8(addr, R[rt]); else memWrite32(addr, R[rt]);
+  } else if ((hw1 & 0xF000) === 0x8000) { // LDRH/STRH imm5
+    const L = (hw1 >> 11) & 1, imm = ((hw1 >> 6) & 0x1F) << 1, rn = (hw1 >> 3) & 7, rt = hw1 & 7;
+    const addr = (R[rn] + imm) >>> 0;
+    if (L) R[rt] = memRead16(addr); else memWrite16(addr, R[rt]);
+  } else if ((hw1 & 0xF000) === 0x9000) { // LDR/STR [SP, #imm]
+    const L = (hw1 >> 11) & 1, rt = (hw1 >> 8) & 7, imm = (hw1 & 0xFF) << 2;
+    const addr = (R[13] + imm) >>> 0;
+    if (L) R[rt] = memRead32(addr); else memWrite32(addr, R[rt]);
+  } else if ((hw1 & 0xF000) === 0xA000) { // ADR / ADD Rd, SP, #imm
+    const sp = (hw1 >> 11) & 1, rd = (hw1 >> 8) & 7, imm = (hw1 & 0xFF) << 2;
+    R[rd] = ((sp ? R[13] : ((pc + 4) & ~3)) + imm) >>> 0;
+  } else if ((hw1 & 0xFF00) === 0xB000) { // ADD/SUB SP, #imm
+    const sub = (hw1 >> 7) & 1, imm = (hw1 & 0x7F) << 2;
+    R[13] = (sub ? R[13] - imm : R[13] + imm) >>> 0;
+  } else if ((hw1 & 0xF500) === 0xB100) { // CBZ / CBNZ
+    const nz = (hw1 >> 11) & 1, i = (hw1 >> 9) & 1, imm5 = (hw1 >> 3) & 0x1F, rn = hw1 & 7;
+    const off = ((i << 5) | imm5) << 1;
+    if ((nz && R[rn] !== 0) || (!nz && R[rn] === 0)) R[15] = (pc + 4 + off) >>> 0;
+  } else if ((hw1 & 0xFF00) === 0xB200) { // SXTH/SXTB/UXTH/UXTB
+    const op = (hw1 >> 6) & 3, rm = (hw1 >> 3) & 7, rd = hw1 & 7;
+    if (op === 0) R[rd] = ((R[rm] << 16) >> 16) >>> 0;
+    else if (op === 1) R[rd] = ((R[rm] << 24) >> 24) >>> 0;
+    else if (op === 2) R[rd] = R[rm] & 0xFFFF;
+    else R[rd] = R[rm] & 0xFF;
+  } else if ((hw1 & 0xFE00) === 0xB400) { // PUSH
+    if ((hw1 >> 8) & 1) { R[13] = (R[13] - 4) >>> 0; memWrite32(R[13], R[14]); }
+    for (let i = 7; i >= 0; i--) if ((hw1 >> i) & 1) { R[13] = (R[13] - 4) >>> 0; memWrite32(R[13], R[i]); }
+  } else if ((hw1 & 0xFE00) === 0xBC00) { // POP
+    for (let i = 0; i < 8; i++) if ((hw1 >> i) & 1) { R[i] = memRead32(R[13]); R[13] = (R[13] + 4) >>> 0; }
+    if ((hw1 >> 8) & 1) { const ret = memRead32(R[13]); R[13] = (R[13] + 4) >>> 0; if ((ret >>> 28) === 0xF) excReturn(ret); else R[15] = ret & ~1; }
+  } else if ((hw1 & 0xFF00) === 0xBF00 && (hw1 & 0x0F) !== 0) { // IT
+    itState = hw1 & 0xFF;
+  } else if ((hw1 & 0xF000) === 0xC000) { // LDMIA / STMIA
+    const rn = (hw1 >> 8) & 7, list = hw1 & 255, load = (hw1 & 0x0800) !== 0;
+    let address = R[rn];
+    for (let reg = 0; reg < 8; reg++) {
+      if (!(list & (1 << reg))) continue;
+      if (load) R[reg] = memRead32(address);
+      else memWrite32(address, R[reg]);
+      address = (address + 4) >>> 0;
+    }
+    if (!load || !(list & (1 << rn))) R[rn] = address;
+  } else if ((hw1 & 0xF000) === 0xD000) { // B<cond>
+    const cond = (hw1 >> 8) & 0xF;
+    if (cond < 14 && checkCond(cond)) {
+      let off = (hw1 & 0xFF) << 1; if (off & 0x100) off |= 0xFFFFFE00;
+      R[15] = (pc + 4 + off) >>> 0;
+    }
+  } else if ((hw1 & 0xF800) === 0xE000) { // B uncond
+    let off = (hw1 & 0x7FF) << 1; if (off & 0x800) off |= 0xFFFFF000;
+    R[15] = (pc + 4 + off) >>> 0;
+  }
+}
+
+// ==================== YUKLEME VE DONGU ====================
+let nandDumpLoaded = false;
+let defaultNandPages = null;
+
+function initDefaultNand() {
+  if (nandDumpLoaded) return;
+  nandPages.clear();
+  // 256MB SPI NAND (2048 blok x 64 sayfa x 2048+64 bayt): fabrika imza ve BBT sayfaları
+  const p0 = new Uint8Array(2112).fill(0xFF);
+  p0[0x1f4] = 0x00; p0[0x1f5] = 0x00; p0[0x1f6] = 0x00; p0[0x1f7] = 0x00; // bad_block_count = 0
+  nandPages.set(0x0, p0);
+
+  const p3f = new Uint8Array(2112).fill(0xFF);
+  const sig = "CHECKING BLOCK FOR VALID.";
+  for (let k = 0; k < sig.length; k++) p3f[0x700 + k] = sig.charCodeAt(k);
+  nandPages.set(0x3f, p3f);
+
+  const p7c0 = new Uint8Array(2112).fill(0xFF);
+  for (let k = 0; k < 10; k++) p7c0[k] = 0x55 + k;
+  p7c0[0x20] = 0x56; p7c0[0x21] = 0x65; p7c0[0x22] = 0x72; // "Ver"
+  nandPages.set(0x7c0, p7c0);
+}
+
+async function loadNandFile(file, restartFromImage = false) {
+  if (!file) return;
+  const buf = await file.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  nandPages.clear();
+  const pageSize = (bytes.length % 2112 === 0) ? 2112 : 2048;
+  const totalPages = Math.floor(bytes.length / pageSize);
+  for (let p = 0; p < totalPages; p++) {
+    const slice = bytes.subarray(p * pageSize, (p + 1) * pageSize);
+    let nonFF = false;
+    for (let j = 0; j < slice.length; j++) { if (slice[j] !== 0xFF) { nonFF = true; break; } }
+    if (nonFF) {
+      const pg = new Uint8Array(2112).fill(0xFF);
+      pg.set(slice);
+      nandPages.set(p, pg);
+    }
+  }
+  nandDumpLoaded = true;
+  defaultNandPages = restartFromImage ? new Map(nandPages) : null;
+  document.getElementById("nandName").textContent = file.name;
+  logBus(t("logNand")(file.name, totalPages, nandPages.size));
+  if (fwLoaded) resetCpu();
+}
+
+async function loadFirmwareFile(file, useStockBacklightProfile = false) {
+  if (!file) return;
+  running = false;
+  const buf = await file.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  flash.fill(0xFF);
+  flash.set(bytes.subarray(0, Math.min(bytes.length, FLASH_SIZE)));
+  stockBacklightProfile = useStockBacklightProfile;
+  if (useStockBacklightProfile && !rtcClockHz()) {
+    // Give the default virtual radio a working backup battery and clock.
+    rtcClock = 0x8101;
+    rtcPrescaler = 32767;
+    rtcCount = Math.floor(Date.now() / 1000) >>> 0;
+    rtcEpoch = performance.now();
+    rtcInterruptMask = 1;
+    backupRegs[1] = 0x5050; // V4.00 backup-domain RTC/date initialized marker.
+  }
+  fwLoaded = true;
+  lastFwName = file.name;
+  lastFwBytes = bytes.length;
+  document.getElementById("fwName").textContent = `${file.name} (${bytes.length.toLocaleString(t("locale"))} ${t("bytesUnit")})`;
+  document.getElementById("btnRun").disabled = false;
+  document.getElementById("btnReset").disabled = false;
+  document.getElementById("btnStep1").disabled = false;
+  document.getElementById("btnStep100").disabled = false;
+  document.getElementById("btnStep10k").disabled = false;
+  resetCpu();
+  running = true;
+  document.getElementById("btnRun").textContent = t("btnPause");
+  logBus(t("logFw")(file.name));
+}
+
+function resetCpu() {
+  initDefaultNand();
+  if (defaultNandPages) {
+    nandPages.clear();
+    for (const [page, data] of defaultNandPages) nandPages.set(page, data);
+  }
+  resetFmBus();
+  afioExticr.fill(0);
+  extiRegs.fill(0);
+  encoderQueue.length = 0;
+  encoderNextStep = 0;
+  encoderA = true;
+  at1846Regs.fill(0);
+  at1846AgcRegs.fill(0);
+  at1846Regs[0] = 0x1846;
+  at1846Page = 0;
+  Object.assign(atSpi, { lastSelected: false, lastClk: 0, bits: 0, shift: 0, isRead: false, reg: 0, outWord: 0 });
+  adcRegs.fill(0);
+  adcDma.fill(0);
+  activeKey = null;
+  keyQueue.length = 0;
+  keyTransitionCycle = 0;
+  releaseSideKeys();
+  nandCache.fill(0xFF);
+  Object.assign(nandSpi, { lastCs: 0, lastClk: 0, bits: 0, shift: 0, cmd: 0, byteIdx: 0, addr: 0, col: 0, txCount: 0 });
+  rccCfgr = rccApb1 = rccApb2 = rtcPower = 0;
+  lastFrameTime = null;
+  stepBudget = 0;
+  backlightDuty = 0;
+  backlightConfigured = false;
+  backlightDeadline = 0;
+  nvicEnabled.fill(0);
+  irqPriority.fill(0);
+  for (const timer of timers.values()) {
+    timer.regs.fill(0);
+    timer.deadline = Infinity;
+  }
+  timerDeadline = Infinity;
+  timersPending = false;
+  msp = psp = control = primask = basepri = activeException = systemPriorities = 0;
+  pendingPendSv = pendingSysTick = inIsr = false;
+  sysTick = { ctrl: 0x05, load: 72000, val: 72000 };
+  vectorTable = FLASH_BASE;
+  gpsUart.fill(0);
+  R.fill(0); sram.fill(0); cycles = 0; resetGpsRx(); xPSR = 0x01000000; itState = 0;
+  lcdImg.data.fill(0);
+  for (let i = 3; i < lcdImg.data.length; i += 4) lcdImg.data[i] = 255;
+  lcdCtx.putImageData(lcdImg, 0, 0);
+  for (const b of gpioBases) { gpio[b].odr = 0; gpio[b].idr = 0xFFFFFFFF; }
+  // PA0 is the power-switch sense input, active low while on.
+  gpio[0x40010800].idr &= ~1;
+  sctHpi.lines = 0;
+  resetSctHpi(gpio[0x40011400]);
+  for (const key of Object.keys(inputState)) setInputPin(key, inputState[key]);
+
+  R[13] = memRead32(FLASH_BASE);
+  R[15] = memRead32(FLASH_BASE + 4) & ~1;
+  renderUI();
+}
+
+function toggleRun() {
+  if (!fwLoaded) return;
+  running = !running;
+  lastFrameTime = null;
+  stepBudget = 0;
+  document.getElementById("btnRun").textContent = running ? t("btnPause") : t("btnRun");
+}
+
+let bpAddr = null;
+
+function setBreakpoint() {
+  const raw = document.getElementById("bpInput").value.trim().replace(/^0x/i, "");
+  const val = parseInt(raw, 16);
+  if (!isNaN(val)) {
+    bpAddr = (val & ~1) >>> 0;
+    logBus(t("logBpSet")(`0x${bpAddr.toString(16).padStart(8,"0")}`));
+    renderUI();
+  }
+}
+
+function clearBreakpoint() {
+  bpAddr = null;
+  document.getElementById("bpInput").value = "";
+  renderUI();
+}
+
+function stepN(n) {
+  if (!fwLoaded) return;
+  running = false;
+  document.getElementById("btnRun").textContent = t("btnRun");
+  for (let i = 0; i < n; i++) {
+    cpuStep();
+    if (bpAddr !== null && i > 0 && R[15] === bpAddr) {
+      logBus(t("logBpHit")(`0x${R[15].toString(16).padStart(8,"0")}`, cycles));
+      break;
+    }
+  }
+  renderUI();
+}
+
+function renderDebugger() {
+  const N = (xPSR >>> 31) & 1, Z = (xPSR >>> 30) & 1, C = (xPSR >>> 29) & 1, V = (xPSR >>> 28) & 1;
+  const bpTxt = bpAddr !== null ? "0x" + bpAddr.toString(16).padStart(8, "0") : t("none");
+  document.getElementById("dbgFlags").textContent =
+    `N:${N} Z:${Z} C:${C} V:${V} | ISR:${inIsr ? 1 : 0} | LR:0x${R[14].toString(16).padStart(8,"0")} | BP:${bpTxt}`;
+  const lines = [];
+  let addr = (R[15] - 8) >>> 0;
+  for (let k = 0; k < 10; k++) {
+    const hw1 = memRead16(addr);
+    const is32 = ((hw1 & 0xF800) >= 0xE800);
+    const hw2 = is32 ? memRead16(addr + 2) : null;
+    const mark = (addr === R[15]) ? ">>>" : (bpAddr === addr ? "BP " : "   ");
+    const hex = is32
+      ? `${hw1.toString(16).padStart(4,"0")} ${hw2.toString(16).padStart(4,"0")}`
+      : `${hw1.toString(16).padStart(4,"0")}     `;
+    lines.push(`${mark} 0x${addr.toString(16).padStart(8,"0")}: ${hex}`);
+    addr = (addr + (is32 ? 4 : 2)) >>> 0;
+  }
+  document.getElementById("dbgDisasm").textContent = lines.join("\n");
+}
+
+function renderUI() {
+  lcdCtx.putImageData(lcdImg, 0, 0);
+  // Only model dimming after firmware configures the backlight PWM (TIM8 CH2).
+  const dimmed = fwLoaded && backlightConfigured && !backlightDuty;
+  document.getElementById("lcd").classList.toggle("dimmed", dimmed);
+  document.getElementById("lcdSleepHint").hidden = !dimmed;
+  const statusTxt = fwLoaded ? (running ? t("running") : t("paused")) : t("waiting");
+  document.getElementById("cpuStats").textContent =
+    `PC: 0x${R[15].toString(16).padStart(8,"0")} | SP: 0x${R[13].toString(16).padStart(8,"0")} | ${t("cycle")}: ${cycles.toLocaleString(t("locale"))} | ${statusTxt}`;
+
+  const pa = gpio[0x40010800].odr, pb = gpio[0x40010C00].odr, pd = gpio[0x40011400].odr, pe = gpio[0x40011800].odr;
+  const pins = [
+    ["PB3 (AT1846 SCLK)", (pb>>3)&1, "hi"], ["PB4 (AT1846 SDIO)", (pb>>4)&1, "hi"],
+    ["PB5 (AT1846 SEN)",  (pb>>5)&1, "hi"], ["PE0 (RF TX/RX)",    pe&1,      (pe&1)?"tx":"lo"],
+    ["PA7 (RF PA)",       (pa>>7)&1, (pa>>7)?"tx":"lo"], ["PA10 (PTT)", inputState.PTT, inputState.PTT ? "hi" : "tx"],
+    ["PB10 (LCD RS)",     (pb>>10)&1,"hi"], ["PB12/13 (LCD CS/WR)", `${(pb>>12)&1}/${(pb>>13)&1}`, "hi"],
+    ["PE7..14 (LCD BUS)", "0x"+((pe>>7)&0xFF).toString(16).padStart(2,"0"), "hi"],
+    ["PB8 (NAND CS)",     (pb>>8)&1, "hi"]
+  ];
+  document.getElementById("pinGrid").innerHTML = pins.map(([n,v,c]) =>
+    `<div class="pin"><span>${n}</span><span class="badge ${c}">${v}</span></div>`
+  ).join("");
+
+  const vCol = t("valCol");
+  document.getElementById("cpuRegs").innerHTML = `<tr><th>Reg</th><th>${vCol}</th><th>Reg</th><th>${vCol}</th></tr>` +
+    [0,1,2,3,4,5,6,7].map(i =>
+      `<tr><td>R${i}</td><td>0x${R[i].toString(16).padStart(8,"0")}</td><td>R${i+8}</td><td>0x${R[i+8].toString(16).padStart(8,"0")}</td></tr>`
+    ).join("");
+
+  document.getElementById("atRegs").innerHTML = `<tr><th>Reg</th><th>${vCol}</th></tr>` +
+    [0x00, 0x04, 0x05, 0x0A, 0x1B, 0x1C, 0x21, 0x29, 0x2A, 0x30].map(r =>
+      `<tr><td>0x${r.toString(16).padStart(2,"0").toUpperCase()}</td><td>0x${readAt1846(r).toString(16).padStart(4,"0").toUpperCase()}</td></tr>`
+    ).join("");
+
+  renderDebugger();
+}
+
+function tick(now) {
+  if (running && fwLoaded) {
+    // Pace firmware clocks by elapsed time, independent of monitor refresh.
+    const elapsed = lastFrameTime === null ? 0 : Math.max(0, now - lastFrameTime);
+    lastFrameTime = now;
+    stepBudget = Math.min(stepBudget + elapsed * stepsPerMs, 50 * stepsPerMs);
+    const deadline = performance.now() + 14;
+    while (stepBudget >= 1) {
+      if ((cycles & 0x7FF) === 0 && performance.now() >= deadline) break;
+      stepBudget--;
+      cpuStep();
+      if (bpAddr !== null && R[15] === bpAddr) {
+        running = false;
+        document.getElementById("btnRun").textContent = t("btnRun");
+        logBus(t("logBpHit")(`0x${R[15].toString(16).padStart(8,"0")}`, cycles));
+        break;
+      }
+    }
+    renderUI();
+  }
+  requestAnimationFrame(tick);
+}
+async function loadDefaultFiles() {
+  if (location.protocol === "file:") {
+    logBus(t("logFileProto"));
+    return;
+  }
+
+  const firmwareInput = document.getElementById("fwFile");
+  const nandInput = document.getElementById("nandFile");
+  firmwareInput.disabled = true;
+  nandInput.disabled = true;
+  try {
+    const load = async (url, name) => {
+      const response = await fetch(url);
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error(name + ": HTTP " + response.status);
+      return { name, arrayBuffer: () => response.arrayBuffer() };
+    };
+    const [firmware, nand] = await Promise.all([
+      load("./default-firmware.cdd", "D878UVII_V4.00_20250725.CDD (TR)"),
+      load("./default-nand.spi", "test_nand_256mb.spi"),
+    ]);
+    if (!firmware || !nand) {
+      logBus(t("logNoDefaults"));
+      return;
+    }
+    logBus(t("logLoadingDefaults"));
+    await loadNandFile(nand, true);
+    await loadFirmwareFile(firmware, true);
+  } catch (error) {
+    logBus(t("logLoadErr")(error.message));
+  } finally {
+    firmwareInput.disabled = false;
+    nandInput.disabled = false;
+  }
+}
+
+setLanguage(currentLang);
+updateAnalogLabels();
+renderUI();
+requestAnimationFrame(tick);
+loadDefaultFiles();
+</script>
+</body>
+</html>
+
+
+
+
+
+
+

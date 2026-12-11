@@ -129,6 +129,15 @@ Or double-click `AT-D878 Studio.lnk` on Windows.
 
 ---
 
+### Running the Web Hardware Simulator (`tools/web-simulator/`)
+
+An independent, client-side **ARM Cortex-M4F (Thumb-2) Hardware Simulator** (`index.html`, bilingual TR/EN, Apache-2.0) by **TA2VIP** lets you run Open Firmware or user-supplied `.CDD`/`.bin` builds directly in a browser without physical hardware:
+
+- **Live Web Demo:** https://ta2vip.github.io/ta2vip-d878uv2-simulator/
+- **Local Launch:** Run `tools/web-simulator/start-sim.cmd` (or `node tools/web-simulator/serve.cjs`) and load your build via **Select Firmware (.CDD / .bin)**.
+- **Emulated Peripherals:** ST7735S 160x128 RGB565 LCD, 256 MB SPI NAND, AT1846S SPI, SCT3258 HPI/UART3, BK1080 FM I2C, Virtual GPS (USART1 NMEA), RTC/Backup registers, keypad matrix, rotary channel encoder, PTT/side keys, ADC DMA, and online debugger (Step / Breakpoints / Disassembly). See [`tools/web-simulator/README.md`](tools/web-simulator/README.md).
+
+---
 ## 🤝 Contributing
 
 We warmly welcome contributions from amateur radio operators, embedded developers, and reverse engineers worldwide!
