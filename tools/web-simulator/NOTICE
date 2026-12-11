@@ -1,0 +1,16 @@
+TA2VIP AT-D878UV II Plus Hardware Simulator
+Copyright 2026 TA2VIP
+
+This project is an independent, clean-room browser-based ARM Cortex-M4F
+(Thumb-2) and peripheral hardware emulator licensed under the Apache License,
+Version 2.0.
+
+It does not contain, bundle, or redistribute any proprietary firmware,
+bootloader, font/icon packs, or codeplug assets. Users must supply their own
+legally obtained firmware (.CDD/.bin) and optional SPI NAND (.spi/.bin) images
+locally in their browser.
+
+AnyTone is a trademark of Qixiang Electron Science & Technology Co., Ltd.
+GigaDevice, Sicomm, Beken, and ARM are trademarks of their respective owners.
+Mention of these names is strictly for technical hardware compatibility
+identification and does not imply affiliation or endorsement.
